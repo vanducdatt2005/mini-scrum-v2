@@ -275,6 +275,8 @@ function initSocket(server, prisma) {
         global.pokerRoomsState.set(cleanCode, {
           members: new Map(),
           isRevealed: false,
+          consensusStreak: 0,
+          consensusCount: 0,
           messages: []
         });
       }
@@ -283,6 +285,8 @@ function initSocket(server, prisma) {
       if (!roomState.messages) {
         roomState.messages = [];
       }
+      if (roomState.consensusStreak === undefined) roomState.consensusStreak = 0;
+      if (roomState.consensusCount === undefined) roomState.consensusCount = 0;
 
       // Kiểm tra xem user này đã có trong phòng chưa (tránh trùng socket hoặc lưu giữ vote nếu F5/reload)
       let previousVote = null;
@@ -321,7 +325,9 @@ function initSocket(server, prisma) {
       io.to(roomChannel).emit("poker:stateUpdate", {
         roomCode: cleanCode,
         members: membersList,
-        isRevealed: roomState.isRevealed
+        isRevealed: roomState.isRevealed,
+        consensusStreak: roomState.consensusStreak || 0,
+        consensusCount: roomState.consensusCount || 0
       });
 
       // Gửi lịch sử thảo luận chat cho thành viên vừa vào phòng
@@ -360,7 +366,9 @@ function initSocket(server, prisma) {
         io.to(roomChannel).emit("poker:stateUpdate", {
           roomCode: cleanCode,
           members: membersList,
-          isRevealed: roomState.isRevealed
+          isRevealed: roomState.isRevealed,
+          consensusStreak: roomState.consensusStreak || 0,
+          consensusCount: roomState.consensusCount || 0
         });
       }
     });
@@ -385,6 +393,20 @@ function initSocket(server, prisma) {
 
         roomState.isRevealed = true;
 
+        // US-039 AC1 & AC2: Kiểm tra đồng thuận (mọi lá số giống nhau, bỏ lá đặc biệt)
+        const numericVotes = votedMembers
+          .map(m => parseFloat(m.vote))
+          .filter(v => !isNaN(v));
+
+        const isConsensus = numericVotes.length > 0 && Math.max(...numericVotes) === Math.min(...numericVotes);
+
+        if (isConsensus) {
+          roomState.consensusStreak = (roomState.consensusStreak || 0) + 1;
+          roomState.consensusCount = (roomState.consensusCount || 0) + 1;
+        } else if (numericVotes.length > 0) {
+          roomState.consensusStreak = 0;
+        }
+
         const membersList = Array.from(roomState.members.values()).map(m => ({
           userId: m.userId,
           fullName: m.fullName,
@@ -396,14 +418,28 @@ function initSocket(server, prisma) {
         io.to(roomChannel).emit("poker:stateUpdate", {
           roomCode: cleanCode,
           members: membersList,
-          isRevealed: true
+          isRevealed: true,
+          isConsensus,
+          consensusStreak: roomState.consensusStreak || 0,
+          consensusCount: roomState.consensusCount || 0
         });
+
+        // US-039 AC1: Bắn sự kiện consensus cho client kích hoạt confetti 2s
+        if (isConsensus) {
+          io.to(roomChannel).emit("poker:consensus", {
+            point: numericVotes[0],
+            streak: roomState.consensusStreak,
+            count: roomState.consensusCount
+          });
+        }
 
         // Thông báo hệ thống: Đã lật bài
         const sysMsg = {
           id: `sys_${Date.now()}_reveal`,
           isSystem: true,
-          content: "👀 Các lá bài đã được lật! Mời các thành viên cùng thảo luận kết quả.",
+          content: isConsensus
+            ? `🎉 Cả phòng đạt ĐỒNG THUẬN ${numericVotes[0]} SP! (+1 Đồng thuận 🔥 Chuỗi: ${roomState.consensusStreak})`
+            : "👀 Các lá bài đã được lật! Mời các thành viên cùng thảo luận kết quả.",
           createdAt: new Date().toISOString()
         };
         if (!roomState.messages) roomState.messages = [];
@@ -436,7 +472,9 @@ function initSocket(server, prisma) {
         io.to(roomChannel).emit("poker:stateUpdate", {
           roomCode: cleanCode,
           members: membersList,
-          isRevealed: false
+          isRevealed: false,
+          consensusStreak: roomState.consensusStreak || 0,
+          consensusCount: roomState.consensusCount || 0
         });
         io.to(roomChannel).emit("poker:yourVote", { vote: null });
 
@@ -513,7 +551,9 @@ function initSocket(server, prisma) {
         io.to(roomChannel).emit("poker:stateUpdate", {
           roomCode: cleanCode,
           members: membersList,
-          isRevealed: roomState.isRevealed
+          isRevealed: roomState.isRevealed,
+          consensusStreak: roomState.consensusStreak || 0,
+          consensusCount: roomState.consensusCount || 0
         });
       }
     });
@@ -533,7 +573,9 @@ function initSocket(server, prisma) {
         io.to(`poker_${socket.pokerRoomCode}`).emit("poker:stateUpdate", {
           roomCode: socket.pokerRoomCode,
           members: membersList,
-          isRevealed: roomState.isRevealed
+          isRevealed: roomState.isRevealed,
+          consensusStreak: roomState.consensusStreak || 0,
+          consensusCount: roomState.consensusCount || 0
         });
       }
     });

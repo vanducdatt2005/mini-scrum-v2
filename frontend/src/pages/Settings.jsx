@@ -31,6 +31,9 @@ export default function Settings() {
   const [avatarFile, setAvatarFile] = useState(null);
   const [avatarPreview, setAvatarPreview] = useState(null);
   
+  // US-039 AC2: Tùy chọn tắt các animation trong cài đặt
+  const [disableAnimations, setDisableAnimations] = useState(() => localStorage.getItem('app_disable_animations') === 'true');
+  
   const [loading, setLoading] = useState(true);
   const [dailyStreak, setDailyStreak] = useState(null);
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -453,6 +456,57 @@ export default function Settings() {
                     Mật khẩu có độ bảo mật cao giúp tài khoản của bạn an toàn hơn trước các truy cập trái phép.
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* SECTION 3: TRẢI NGHIỆM & HOẠT HỌA (US-039 AC2) */}
+            <div className="p-8 md:p-12 space-y-6">
+              <h2 className="text-xl font-bold text-on-surface flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary">tune</span>
+                Trải nghiệm &amp; Hiệu ứng hoạt họa
+              </h2>
+
+              <div className="bg-surface-container-low p-6 rounded-3xl border border-outline-variant/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1 max-w-xl">
+                  <div className="text-sm font-bold text-on-surface flex items-center gap-2">
+                    <span>Tắt các hiệu ứng hoạt họa (Animations &amp; Confetti)</span>
+                    {disableAnimations ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 border border-amber-500/30">
+                        Đang tắt
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                        Đang bật
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                    Tắt hiệu ứng pháo giấy (confetti 2s) khi phòng Poker đạt đồng thuận và các hoạt họa chuyển động để giảm tải hoặc tăng tính tập trung.
+                  </p>
+                </div>
+
+                {/* Nút Toggle Switch */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={disableAnimations}
+                  onClick={() => {
+                    const next = !disableAnimations;
+                    setDisableAnimations(next);
+                    localStorage.setItem('app_disable_animations', String(next));
+                    toast.success(next ? 'Đã tắt hiệu ứng hoạt họa (không hiện confetti)' : 'Đã bật hiệu ứng hoạt họa (hiện confetti khi đồng thuận)');
+                  }}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    disableAnimations ? 'bg-primary' : 'bg-surface-container-high'
+                  }`}
+                  title={disableAnimations ? "Nhấn để bật lại hiệu ứng hoạt họa" : "Nhấn để tắt hiệu ứng hoạt họa"}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                      disableAnimations ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
               </div>
             </div>
 

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../context/SocketContext';
 import { getPokerRoom, closePokerRoom, savePokerEstimate, finalizePokerEstimate, getAvatarUrl } from '../services/api';
 import { toast } from 'react-hot-toast';
+import Confetti from '../components/Confetti';
 
 // US-038: Bộ định nghĩa lá đặc biệt (Mode vui & Tín hiệu thực tế)
 export const SPECIAL_CARDS = {
@@ -80,6 +81,12 @@ export default function PokerRoomPage() {
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [finalizedData, setFinalizedData] = useState(null);
 
+  // US-039: Mini-game “Đồng thuận” (streak + confetti 2s)
+  const [consensusStreak, setConsensusStreak] = useState(0);
+  const [consensusCount, setConsensusCount] = useState(0);
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [disableAnimations, setDisableAnimations] = useState(() => localStorage.getItem('app_disable_animations') === 'true');
+
   // 1. Tải thông tin phòng và kiểm tra quyền thành viên Project (AC2)
   useEffect(() => {
     if (!roomCode) return;
@@ -153,6 +160,14 @@ export default function PokerRoomPage() {
             setMyVote(null);
           }
         }
+
+        // US-039: Cập nhật streak và count đồng thuận
+        if (state.consensusStreak !== undefined) {
+          setConsensusStreak(state.consensusStreak);
+        }
+        if (state.consensusCount !== undefined) {
+          setConsensusCount(state.consensusCount);
+        }
       }
     };
 
@@ -160,6 +175,20 @@ export default function PokerRoomPage() {
     const handleYourVote = (data) => {
       if (data && 'vote' in data) {
         setMyVote(data.vote);
+      }
+    };
+
+    // US-039 AC1 & AC2: Lắng nghe sự kiện đồng thuận phòng để kích hoạt confetti 2s
+    const handleConsensus = (data) => {
+      if (data?.streak !== undefined) setConsensusStreak(data.streak);
+      if (data?.count !== undefined) setConsensusCount(data.count);
+
+      const isAnimDisabled = localStorage.getItem('app_disable_animations') === 'true';
+      if (!isAnimDisabled) {
+        setShowConfetti(true);
+        setTimeout(() => {
+          setShowConfetti(false);
+        }, 2000); // AC1: Confetti 2s
       }
     };
 
@@ -200,6 +229,7 @@ export default function PokerRoomPage() {
 
     socket.on('poker:stateUpdate', handleStateUpdate);
     socket.on('poker:yourVote', handleYourVote);
+    socket.on('poker:consensus', handleConsensus);
     socket.on('poker:error', handlePokerError);
     socket.on('poker:chatHistory', handleChatHistory);
     socket.on('poker:newMessage', handleNewMessage);
@@ -209,6 +239,7 @@ export default function PokerRoomPage() {
       socket.emit('poker:leave', { roomCode: cleanCode });
       socket.off('poker:stateUpdate', handleStateUpdate);
       socket.off('poker:yourVote', handleYourVote);
+      socket.off('poker:consensus', handleConsensus);
       socket.off('poker:error', handlePokerError);
       socket.off('poker:chatHistory', handleChatHistory);
       socket.off('poker:newMessage', handleNewMessage);
@@ -522,6 +553,22 @@ export default function PokerRoomPage() {
     }
   }, [isRevealed, statistics?.median]);
 
+  // US-039 AC1 & AC2: Kích hoạt confetti 2s khi Reveal và có đồng thuận (bỏ lá đặc biệt)
+  useEffect(() => {
+    if (isRevealed && statistics?.hasNumeric && statistics?.isConsensus) {
+      const isAnimDisabled = localStorage.getItem('app_disable_animations') === 'true';
+      if (!isAnimDisabled) {
+        setShowConfetti(true);
+        const timer = setTimeout(() => {
+          setShowConfetti(false);
+        }, 2000); // AC1: Phun pháo giấy trong 2s
+        return () => clearTimeout(timer);
+      }
+    } else {
+      setShowConfetti(false);
+    }
+  }, [isRevealed, statistics?.hasNumeric, statistics?.isConsensus]);
+
   // US-036: Quản lý timer đếm ngược 30 giây (chỉ UI timer - AC1)
   useEffect(() => {
     let timer = null;
@@ -641,7 +688,14 @@ export default function PokerRoomPage() {
   // GIAO DIỆN PHÒNG POKER CHÍNH (AC1 & AC2 HỢP LỆ)
   // =========================================================================
   return (
-    <div className="min-h-screen bg-surface flex flex-col font-['Inter'] text-on-surface">
+    <div className="min-h-screen bg-surface flex flex-col font-['Inter'] text-on-surface relative">
+      {/* US-039 AC1 & AC2: Pháo giấy Confetti 2s khi đạt đồng thuận */}
+      <Confetti
+        active={showConfetti}
+        duration={2000}
+        onComplete={() => setShowConfetti(false)}
+      />
+
       {/* 1. TOP BAR CỦA PHÒNG POKER */}
       <header className="h-16 px-4 md:px-8 bg-surface-container-lowest border-b border-outline-variant/20 flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-3">
@@ -679,6 +733,41 @@ export default function PokerRoomPage() {
 
         {/* Nút hành động */}
         <div className="flex items-center gap-2 md:gap-3">
+          {/* US-039: Mini-game Đồng thuận Streak & Count */}
+          <div 
+            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-amber-500/30 text-amber-800 shadow-2xs"
+            title={`Chuỗi đồng thuận liên tiếp của phòng: ${consensusStreak} lượt. Tổng số lần đồng thuận: ${consensusCount}`}
+          >
+            <span className="material-symbols-outlined text-sm text-orange-500 animate-pulse">local_fire_department</span>
+            <span className="font-mono font-black text-sm text-orange-600">{consensusStreak}</span>
+            <span className="hidden sm:inline text-[11px] font-semibold text-on-surface-variant">chuỗi đồng thuận</span>
+          </div>
+
+          {/* US-039 AC2: Tùy chọn nhanh tắt/bật animation & confetti */}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !disableAnimations;
+              setDisableAnimations(next);
+              localStorage.setItem('app_disable_animations', String(next));
+              toast(next ? 'Đã tắt hiệu ứng hoạt họa & confetti' : 'Đã bật hiệu ứng hoạt họa & confetti', {
+                icon: next ? '🔇' : '🎉',
+                id: 'anim-toggle'
+              });
+            }}
+            className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all flex items-center gap-1 ${
+              disableAnimations
+                ? 'bg-surface-container text-on-surface-variant/70 border-outline-variant/30 hover:bg-surface-container-high'
+                : 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20'
+            }`}
+            title={disableAnimations ? "Hiệu ứng hoạt họa đang TẮT. Nhấn để BẬT lại pháo giấy 2s khi đồng thuận." : "Hiệu ứng hoạt họa đang BẬT. Nhấn để TẮT pháo giấy và animation."}
+          >
+            <span className="material-symbols-outlined text-xs">
+              {disableAnimations ? 'motion_photos_off' : 'celebration'}
+            </span>
+            <span className="hidden md:inline">{disableAnimations ? 'Tắt anim' : 'Bật anim'}</span>
+          </button>
+
           {roomData.status === 'CLOSED' || finalizedData ? (
             <div className="flex items-center gap-1.5 bg-neutral-500/10 text-neutral-600 px-3 py-1 rounded-full text-xs font-bold border border-neutral-500/20">
               <span className="w-2 h-2 rounded-full bg-neutral-500" />
@@ -750,13 +839,24 @@ export default function PokerRoomPage() {
                   Kết quả đánh giá Poker
                 </h4>
                 {statistics.hasNumeric && (
-                  <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
-                    statistics.isConsensus
-                      ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
-                      : 'bg-amber-500/15 text-amber-800 border border-amber-500/30'
-                  }`}>
-                    {statistics.isConsensus ? 'Đồng thuận 100%' : 'Cần thảo luận'}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {statistics.isConsensus ? (
+                      /* US-039 AC1: Badge Đồng thuận */
+                      <div className="flex items-center gap-1 animate-in zoom-in-75 duration-200">
+                        <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-xs flex items-center gap-1">
+                          <span className="material-symbols-outlined text-xs">verified</span>
+                          <span>Badge Đồng thuận</span>
+                        </span>
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                          +1 Phòng
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 border border-amber-500/30">
+                        Cần thảo luận
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -807,10 +907,17 @@ export default function PokerRoomPage() {
                       </p>
                     </div>
                   ) : (
-                    <p className="text-xs font-bold text-emerald-700 pt-1 flex items-center justify-center gap-1">
-                      <span className="material-symbols-outlined text-sm">verified</span>
-                      <span>Nhóm hoàn toàn nhất trí số điểm {statistics.consensus} SP (Độ lệch: 0 SP)</span>
-                    </p>
+                    /* US-039 AC1: Badge Đồng thuận hoàn hảo khi mọi lá số giống nhau */
+                    <div className="pt-2 text-center space-y-2">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-800 border border-emerald-500/30 font-bold text-xs shadow-2xs animate-in zoom-in-95">
+                        <span className="material-symbols-outlined text-sm text-emerald-600 animate-bounce">military_tech</span>
+                        <span>Đạt Badge &quot;Đồng thuận&quot; (+1 cho phòng 🔥 Chuỗi: {consensusStreak})</span>
+                      </div>
+                      <p className="text-xs font-bold text-emerald-700 flex items-center justify-center gap-1">
+                        <span className="material-symbols-outlined text-sm">verified</span>
+                        <span>Nhóm hoàn toàn nhất trí số điểm {statistics.consensus} SP (Độ lệch: 0 SP)</span>
+                      </p>
+                    </div>
                   )}
                 </div>
               ) : null}

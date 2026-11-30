@@ -794,7 +794,7 @@ export default function PokerRoomPage() {
       </header>
 
       {/* 2. NỘI DUNG CHÍNH */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 flex flex-col lg:flex-row gap-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 flex flex-col lg:flex-row items-start gap-6">
         {/* CỘT TRÁI: USER STORY ĐANG ESTIMATE */}
         <div className="lg:w-2/5 flex flex-col gap-6">
           <div className="bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/20 shadow-sm">
@@ -1277,7 +1277,7 @@ export default function PokerRoomPage() {
         {/* CỘT PHẢI: BÀN POKER + THÀNH VIÊN VÀ BỘ BÀI */}
         <div className="lg:w-3/5 flex flex-col gap-6">
           {/* 1. KHU VỰC THÀNH VIÊN THAM GIA */}
-          <div className="bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/20 shadow-sm flex-1 flex flex-col">
+          <div className="bg-surface-container-lowest p-6 rounded-3xl border border-outline-variant/20 shadow-sm flex flex-col">
             {/* US-037 AC1: BANNER THÔNG BÁO KHI PHÒNG POKER ĐÃ CHỐT VÀO BACKLOG */}
             {(roomData.status === 'CLOSED' || finalizedData) && (
               <div className="mb-6 p-4 md:p-5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-emerald-500/15 border-2 border-emerald-500/40 shadow-sm animate-in fade-in duration-300">
@@ -1582,7 +1582,7 @@ export default function PokerRoomPage() {
             )}
 
             {/* Danh sách các lá bài thành viên trên bàn Poker */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mb-2">
               {members.map((member) => {
                 const isMe = member.userId === currentUser?.id;
                 // Kiểm tra xem thành viên này đã vote chưa

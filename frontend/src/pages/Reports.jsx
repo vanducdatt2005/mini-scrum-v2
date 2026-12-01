@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '../components/MainLayout';
 import BurndownChart from '../components/analytics/BurndownChart';
 import VelocityChart from '../components/analytics/VelocityChart';
+import WeeklyMoodChart from '../components/WeeklyMoodChart';
 import api from '../services/api';
 
 export default function Reports() {
@@ -11,8 +12,8 @@ export default function Reports() {
   const [sprints, setSprints] = useState([]);
   const [selectedSprintId, setSelectedSprintId] = useState('');
   const [burndownData, setBurndownData] = useState([]);
-  const [velocityData, setVelocityData] = useState([]);
-  // 'burndown' | 'velocity' | 'summary'
+  const [velocityReport, setVelocityReport] = useState({ unit: 'Story Points', averageVelocity: 0, totalCompletedSprints: 0, sprints: [] });
+  // 'burndown' | 'velocity' | 'summary' | 'mood'
   const [activeTab, setActiveTab] = useState('burndown');
   const [userRole, setUserRole] = useState(null);
   const [isAuthorized, setIsAuthorized] = useState(true);
@@ -53,8 +54,8 @@ export default function Reports() {
   useEffect(() => {
     if (!isAuthorized) return;
     setIsVelocityLoading(true);
-    api.get(`/analytics/${projectId}/velocity`).then(res => {
-      setVelocityData(res.data);
+    api.get(`/projects/${projectId}/reports/velocity`).then(res => {
+      setVelocityReport(res.data || { unit: 'Story Points', averageVelocity: 0, totalCompletedSprints: 0, sprints: [] });
       setIsVelocityLoading(false);
     }).catch(err => {
       console.error(err);
@@ -149,6 +150,17 @@ export default function Reports() {
             >
               Tổng kết
             </button>
+            <button
+              id="tab-mood"
+              onClick={() => setActiveTab('mood')}
+              className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+                activeTab === 'mood'
+                  ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
+                  : 'text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              Mood tuần
+            </button>
           </div>
         </header>
 
@@ -195,6 +207,37 @@ export default function Reports() {
                 </p>
               </div>
             </div>
+          </div>
+
+        ) : activeTab === 'mood' ? (
+          /* ── TAB: MOOD TUẦN ── */
+          <div className="space-y-6 px-4 md:px-0">
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-[2rem] border border-outline-variant/10 shadow-sm">
+              <div>
+                <h3 className="text-sm font-black text-on-surface">Chọn Sprint cần xem Mood tuần</h3>
+                <p className="text-xs text-on-surface-variant/75">Theo dõi cảm xúc của team qua từng ngày trong tuần</p>
+              </div>
+              <select
+                value={selectedSprintId}
+                onChange={e => setSelectedSprintId(e.target.value)}
+                className="p-3 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl font-bold text-sm focus:ring-2 focus:ring-primary/20 outline-none"
+              >
+                {sprints.length > 0 ? (
+                  sprints.map(s => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.status})</option>
+                  ))
+                ) : (
+                  <option value="">Chưa có Sprint</option>
+                )}
+              </select>
+            </div>
+
+            <WeeklyMoodChart
+              projectId={projectId}
+              sprintId={selectedSprintId}
+              sprintName={sprints.find(s => s.id === selectedSprintId)?.name || ''}
+              userRole={userRole || 'SM'}
+            />
           </div>
 
         ) : activeTab === 'summary' ? (
@@ -260,8 +303,21 @@ export default function Reports() {
             </div>
           </div>
 
+        ) : activeTab === 'velocity' ? (
+          /* ── TAB: BÁO CÁO VELOCITY (AC1, DoD) ── */
+          <div className="px-4 md:px-0">
+            {isVelocityLoading ? (
+              <div className="flex flex-col items-center gap-4 py-20 opacity-40">
+                <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+                <span className="font-bold text-sm tracking-tight">Đang tải dữ liệu Velocity...</span>
+              </div>
+            ) : (
+              <VelocityChart report={velocityReport} />
+            )}
+          </div>
+
         ) : (
-          /* ── TAB: BURNDOWN / VELOCITY ── */
+          /* ── TAB: BURNDOWN ── */
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 px-4 md:px-0">
             {/* Controls */}
             <div className="lg:col-span-1 space-y-6">
@@ -360,11 +416,7 @@ export default function Reports() {
                       <span className="font-bold text-sm tracking-tight">Đang xử lý dữ liệu...</span>
                     </div>
                   ) : (
-                    activeTab === 'burndown' ? (
-                      <BurndownChart data={burndownData} />
-                    ) : (
-                      <VelocityChart data={velocityData} />
-                    )
+                    <BurndownChart data={burndownData} />
                   )}
                 </div>
 

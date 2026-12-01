@@ -7,6 +7,7 @@ import QuickDailyStandupForm from '../components/QuickDailyStandupForm';
 import OpenBlockersPanel from '../components/OpenBlockersPanel';
 import DailyDigestBoard from '../components/DailyDigestBoard';
 import DailyStreakCard from '../components/DailyStreakCard';
+import WeeklyMoodChart from '../components/WeeklyMoodChart';
 import { 
     getSprintDailyStandups, 
     checkSprintTodayStandup, 
@@ -211,6 +212,14 @@ export default function StandupPage() {
                         </button>
 
                         <button 
+                            onClick={() => setActiveTab('mood')}
+                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'mood' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                        >
+                            <span className="material-symbols-outlined text-lg">bar_chart</span>
+                            Mood tuần
+                        </button>
+
+                        <button 
                             onClick={() => setActiveTab('submit')}
                             className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'submit' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
                         >
@@ -260,6 +269,30 @@ export default function StandupPage() {
                                 sprintName={selectedSprint?.name || activeSprint?.name}
                                 userRole={userRole}
                                 members={members}
+                            />
+                        </div>
+                    ) : activeTab === 'mood' ? (
+                        <div className="max-w-6xl mx-auto space-y-4">
+                            {sprints.length > 1 && (
+                                <div className="flex justify-end">
+                                    <select
+                                        value={selectedSprint?.id || ''}
+                                        onChange={(e) => handleSelectSprint(e.target.value)}
+                                        className="bg-surface-container-high border border-outline-variant/15 rounded-xl px-4 py-2 text-xs font-bold text-on-surface outline-none cursor-pointer"
+                                    >
+                                        {sprints.map(s => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name} {s.status === 'ACTIVE' ? '🟢 (ACTIVE)' : `(${s.status})`}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                            <WeeklyMoodChart
+                                projectId={projectId}
+                                sprintId={selectedSprint?.id || activeSprint?.id}
+                                sprintName={selectedSprint?.name || activeSprint?.name}
+                                userRole={userRole}
                             />
                         </div>
                     ) : activeTab === 'submit' ? (
@@ -381,7 +414,8 @@ export default function StandupPage() {
                                     const matchBlocked = !filterBlockedOnly || Boolean(log.blocked);
                                     return matchMember && matchDate && matchBlocked;
                                 })} 
-                                members={members} 
+                                members={members}
+                                isMoodAnonymous={Boolean(project?.isMoodAnonymous)}
                             />
                         </div>
                     )}

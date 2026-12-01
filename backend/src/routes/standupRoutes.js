@@ -72,13 +72,65 @@ function normalizeFunPrompt(body, fallback = { funPromptQuestion: null, funPromp
   };
 }
 
+const VALID_MOODS = ['HAPPY', 'NEUTRAL', 'EXHAUSTED', 'ON_FIRE'];
+
+/**
+ * Validate input mood khi tạo/sửa Daily (AC1 - Optional)
+ * - Cho phép null/undefined/chuỗi rỗng -> lưu null
+ * - Nếu chọn giá trị -> chỉ chấp nhận HAPPY | NEUTRAL | EXHAUSTED | ON_FIRE
+ */
+function validateMoodInput(rawMood) {
+  if (rawMood === undefined || rawMood === null || String(rawMood).trim() === '') {
+    return { valid: true, value: null };
+  }
+  const upper = String(rawMood).toUpperCase().trim();
+  if (!VALID_MOODS.includes(upper)) {
+    return {
+      valid: false,
+      error: 'Cảm xúc không hợp lệ. Chỉ chấp nhận: HAPPY, NEUTRAL, EXHAUSTED, ON_FIRE'
+    };
+  }
+  return { valid: true, value: upper };
+}
+
+/**
+ * Chuẩn hóa mood khi đọc/tổng hợp (tương thích ngược dữ liệu cũ NORMAL/TIRED/STRESSED)
+ */
+function normalizeMoodForAnalytics(rawMood) {
+  if (!rawMood) return null;
+  const upper = String(rawMood).toUpperCase().trim();
+  if (upper === 'NORMAL') return 'NEUTRAL';
+  if (upper === 'TIRED' || upper === 'STRESSED') return 'EXHAUSTED';
+  return VALID_MOODS.includes(upper) ? upper : null;
+}
+
+/**
+ * Lấy ngày Thứ 2 (YYYY-MM-DD) của tuần chứa dateStr
+ */
+function getMondayOfWeek(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00.000Z`);
+  const day = d.getUTCDay(); // 0 (CN) .. 6 (T7)
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setUTCDate(d.getUTCDate() + diff);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Cộng thêm số ngày vào chuỗi YYYY-MM-DD
+ */
+function addDaysToDateStr(dateStr, days) {
+  const d = new Date(`${dateStr}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /**
  * Kiểm tra quyền thành viên trong project chứa sprint
  */
 async function checkSprintMembership(userId, sprintId) {
   const sprint = await prisma.sprint.findUnique({
     where: { id: sprintId },
-    include: { project: { select: { id: true, name: true } } }
+    include: { project: { select: { id: true, name: true, isMoodAnonymous: true } } }
   });
 
   if (!sprint) {
@@ -146,10 +198,9 @@ async function postDailyStandupHandler(req, res) {
   const todayPlan = (req.body.today_plan ?? req.body.todayPlan ?? req.body.today ?? '').toString().trim();
   const blockers = (req.body.blockers ?? '').toString().trim();
 
-  // Tâm trạng / Cảm xúc (HAPPY, NORMAL, TIRED, STRESSED)
-  const VALID_MOODS = ['HAPPY', 'NORMAL', 'TIRED', 'STRESSED'];
-  const rawMood = (req.body.mood ?? 'NORMAL').toString().toUpperCase().trim();
-  const mood = VALID_MOODS.includes(rawMood) ? rawMood : 'NORMAL';
+  // Tâm trạng / Cảm xúc (Optional: HAPPY, NEUTRAL, EXHAUSTED, ON_FIRE | null)
+  const moodCheck = validateMoodInput(req.body.mood);
+  const mood = moodCheck.valid ? moodCheck.value : null;
 
   // Câu hỏi phụ vui nhộn (Fun Icebreaker Prompt - Optional, AC2)
   const { funPromptQuestion, funPromptAnswer } = normalizeFunPrompt(req.body);
@@ -162,6 +213,11 @@ async function postDailyStandupHandler(req, res) {
 
   const missingFields = [];
   const fieldErrors = {};
+
+  if (!moodCheck.valid) {
+    missingFields.push('mood');
+    fieldErrors.mood = moodCheck.error;
+  }
 
   if (!yesterdayWork) {
     missingFields.push('yesterday_work');
@@ -309,17 +365,23 @@ async function getDailyStandupsHandler(req, res) {
       ]
     });
 
+    const isMoodAnonymous = Boolean(check.sprint?.project?.isMoodAnonymous);
+    const maskedStandups = isMoodAnonymous
+      ? standups.map(s => ({ ...s, mood: s.userId === userId ? s.mood : null }))
+      : standups;
+
     // Kiểm tra trạng thái đã gửi hay chưa của user hiện tại
     const myStandup = standups.find(s => s.userId === userId) || null;
 
     res.json({
       sprintId,
       date: dateStr,
+      isMoodAnonymous,
       submitted: Boolean(myStandup),
       hasSubmittedToday: Boolean(myStandup),
       myStandup,
-      total: standups.length,
-      standups
+      total: maskedStandups.length,
+      standups: maskedStandups
     });
   } catch (err) {
     console.error("Lỗi lấy danh sách Daily Standup:", err);
@@ -456,13 +518,15 @@ async function updateDailyStandupHandler(req, res) {
   const todayPlan = (req.body.today_plan ?? req.body.todayPlan ?? req.body.today ?? '').toString().trim();
   const blockers = (req.body.blockers ?? '').toString().trim();
 
-  // Tâm trạng / Cảm xúc
-  const VALID_MOODS = ['HAPPY', 'NORMAL', 'TIRED', 'STRESSED'];
-  let mood = standup.mood || 'NORMAL';
+  // Tâm trạng / Cảm xúc (Optional: HAPPY, NEUTRAL, EXHAUSTED, ON_FIRE | null)
+  let mood = standup.mood ?? null;
+  let moodValidationError = null;
   if (req.body.mood !== undefined) {
-    const rawMood = req.body.mood.toString().toUpperCase().trim();
-    if (VALID_MOODS.includes(rawMood)) {
-      mood = rawMood;
+    const moodCheck = validateMoodInput(req.body.mood);
+    if (!moodCheck.valid) {
+      moodValidationError = moodCheck.error;
+    } else {
+      mood = moodCheck.value;
     }
   }
 
@@ -482,6 +546,11 @@ async function updateDailyStandupHandler(req, res) {
 
   const missingFields = [];
   const fieldErrors = {};
+
+  if (moodValidationError) {
+    missingFields.push('mood');
+    fieldErrors.mood = moodValidationError;
+  }
 
   if (!yesterdayWork) {
     missingFields.push('yesterday_work');
@@ -729,11 +798,11 @@ async function getDailyDigestHandler(req, res) {
     return res.status(401).json({ error: "Chưa xác thực người dùng" });
   }
 
-  // 1. Tìm Sprint
+  // 1. Tìm Sprint kèm cấu hình Project (isMoodAnonymous)
   const sprint = await prisma.sprint.findUnique({
     where: { id: sprintId },
     include: {
-      project: { select: { id: true, name: true } }
+      project: { select: { id: true, name: true, isMoodAnonymous: true } }
     }
   });
 
@@ -809,6 +878,16 @@ async function getDailyDigestHandler(req, res) {
 
     const submittedCount = allTodayStandups.length;
     const blockedCount = allTodayStandups.filter(s => s.blocked).length;
+    const isMoodAnonymous = Boolean(sprint.project?.isMoodAnonymous);
+
+    // Tổng hợp số lượng Mood nhóm trong ngày (luôn ẩn danh khi tổng hợp)
+    const moodCounts = { HAPPY: 0, NEUTRAL: 0, EXHAUSTED: 0, ON_FIRE: 0 };
+    for (const st of allTodayStandups) {
+      const normalized = normalizeMoodForAnalytics(st.mood);
+      if (normalized && moodCounts[normalized] !== undefined) {
+        moodCounts[normalized] += 1;
+      }
+    }
 
     // Lọc theo onlyBlocked nếu được yêu cầu (AC2)
     const targetStandups = onlyBlocked
@@ -816,6 +895,7 @@ async function getDailyDigestHandler(req, res) {
       : allTodayStandups;
 
     // Chuẩn hóa dữ liệu từng item theo đúng schema yêu cầu của AC1
+    // Bảo mật ẩn danh: Nếu project.isMoodAnonymous === true, tuyệt đối ẩn mood trên từng card cá nhân
     const items = targetStandups.map(item => ({
       id: item.id,
       userId: item.userId,
@@ -825,7 +905,7 @@ async function getDailyDigestHandler(req, res) {
         avatar: item.user?.avatar || null,
         email: item.user?.email || ''
       },
-      mood: item.mood || 'NORMAL',
+      mood: isMoodAnonymous ? null : normalizeMoodForAnalytics(item.mood),
       funPromptQuestion: item.funPromptQuestion || null,
       funPromptAnswer: item.funPromptAnswer || null,
       yesterdayWork: item.yesterdayWork || item.yesterday || '',
@@ -851,16 +931,190 @@ async function getDailyDigestHandler(req, res) {
       sprintName: sprint.name,
       date: dateStr,
       onlyBlocked,
+      isMoodAnonymous,
       summary: {
         totalMembers,
         submittedCount,
-        blockedCount
+        blockedCount,
+        moodCounts
       },
       items
     });
   } catch (err) {
     console.error("Lỗi lấy Daily Digest:", err);
     return res.status(500).json({ error: "Lỗi máy chủ khi lấy Bản tin Daily" });
+  }
+}
+
+/**
+ * 8. GET /api/projects/:projectId/sprints/:sprintId/weekly-mood?weekStart=YYYY-MM-DD
+ * hoặc GET /api/sprints/:sprintId/weekly-mood?weekStart=YYYY-MM-DD
+ * Lấy dữ liệu biểu đồ tổng hợp "Mood tuần" trong Sprint (AC2, DoD)
+ * - Quy tắc ẩn danh nghiêm ngặt:
+ *   + Nếu project.isMoodAnonymous === true: Tuyệt đối KHÔNG trả về userId, fullName, avatar hay voters
+ *   + Nếu project.isMoodAnonymous === false: Trả kèm voters cho từng emoji
+ */
+async function getWeeklyMoodHandler(req, res) {
+  const sprintId = req.params.sprintId;
+  const paramProjectId = req.params.projectId;
+  const userId = req.user?.userId;
+
+  if (!userId) {
+    return res.status(401).json({ error: "Chưa xác thực người dùng" });
+  }
+
+  // 1. Tìm Sprint kèm cấu hình Project
+  const sprint = await prisma.sprint.findUnique({
+    where: { id: sprintId },
+    include: {
+      project: { select: { id: true, name: true, isMoodAnonymous: true } }
+    }
+  });
+
+  if (!sprint) {
+    return res.status(404).json({ error: "Không tìm thấy Sprint", code: "SPRINT_NOT_FOUND" });
+  }
+
+  const effectiveProjectId = sprint.projectId;
+  if (paramProjectId && paramProjectId !== effectiveProjectId) {
+    return res.status(400).json({
+      error: "Sprint này không thuộc dự án được chỉ định",
+      code: "PROJECT_SPRINT_MISMATCH"
+    });
+  }
+
+  // 2. Security Guard: Chỉ thành viên hợp lệ của Project (hoặc Admin) mới được xem
+  const member = await prisma.projectMember.findFirst({
+    where: {
+      userId,
+      projectId: effectiveProjectId,
+      status: 'ACCEPTED'
+    }
+  });
+
+  let hasAccess = Boolean(member);
+  if (!hasAccess) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (user && user.role === 'ADMIN') {
+      hasAccess = true;
+    }
+  }
+
+  if (!hasAccess) {
+    return res.status(403).json({
+      error: "Bạn không có quyền xem thống kê Mood của dự án này",
+      code: "FORBIDDEN_PROJECT_ACCESS"
+    });
+  }
+
+  // 3. Xác định tuần 7 ngày (Thứ 2 -> Chủ nhật hoặc bắt đầu từ weekStart)
+  const todayStr = getLocalDateString();
+  const sprintStartStr = sprint.startDate ? formatReportDate(sprint.startDate) : null;
+  const sprintEndStr = sprint.endDate ? formatReportDate(sprint.endDate) : null;
+
+  let weekStartStr = null;
+  const rawWeekStart = req.query.weekStart;
+  if (rawWeekStart && typeof rawWeekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawWeekStart.trim())) {
+    weekStartStr = rawWeekStart.trim();
+  } else {
+    let refDateStr = todayStr;
+    if (sprintStartStr && sprintEndStr) {
+      if (todayStr < sprintStartStr) refDateStr = sprintStartStr;
+      else if (todayStr > sprintEndStr) refDateStr = sprintEndStr;
+    }
+    weekStartStr = getMondayOfWeek(refDateStr);
+  }
+
+  const weekDates = Array.from({ length: 7 }, (_, idx) => addDaysToDateStr(weekStartStr, idx));
+  const weekEndStr = weekDates[6];
+  const startDateObj = new Date(`${weekStartStr}T00:00:00.000Z`);
+  const endDateObj = new Date(`${weekEndStr}T00:00:00.000Z`);
+  const isMoodAnonymous = Boolean(sprint.project?.isMoodAnonymous);
+
+  try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+    // 4. Truy vấn bản ghi Daily có mood trong khoảng 7 ngày (Không select user nếu đang bật ẩn danh)
+    const records = await prisma.dailyStandup.findMany({
+      where: {
+        sprintId: sprint.id,
+        reportDate: {
+          gte: startDateObj,
+          lte: endDateObj
+        },
+        mood: {
+          not: null
+        }
+      },
+      select: isMoodAnonymous
+        ? {
+            id: true,
+            reportDate: true,
+            mood: true
+          }
+        : {
+            id: true,
+            reportDate: true,
+            mood: true,
+            user: {
+              select: {
+                id: true,
+                fullName: true,
+                email: true,
+                avatar: true
+              }
+            }
+          },
+      orderBy: { reportDate: 'asc' }
+    });
+
+    // 5. Khởi tạo bucket cho từng ngày
+    const dayMap = {};
+    for (const dStr of weekDates) {
+      const bucket = {
+        date: dStr,
+        counts: { HAPPY: 0, NEUTRAL: 0, EXHAUSTED: 0, ON_FIRE: 0 }
+      };
+      if (!isMoodAnonymous) {
+        bucket.voters = { HAPPY: [], NEUTRAL: [], EXHAUSTED: [], ON_FIRE: [] };
+      }
+      dayMap[dStr] = bucket;
+    }
+
+    const totals = { HAPPY: 0, NEUTRAL: 0, EXHAUSTED: 0, ON_FIRE: 0 };
+
+    for (const rec of records) {
+      const dStr = formatReportDate(rec.reportDate);
+      const moodKey = normalizeMoodForAnalytics(rec.mood);
+      if (!moodKey || !dayMap[dStr]) continue;
+
+      dayMap[dStr].counts[moodKey] += 1;
+      totals[moodKey] += 1;
+
+      if (!isMoodAnonymous && rec.user) {
+        dayMap[dStr].voters[moodKey].push({
+          id: rec.user.id,
+          fullName: rec.user.fullName || rec.user.email || 'Thành viên',
+          avatar: rec.user.avatar || null
+        });
+      }
+    }
+
+    return res.json({
+      projectId: effectiveProjectId,
+      sprintId: sprint.id,
+      sprintName: sprint.name,
+      sprintStartDate: sprintStartStr,
+      sprintEndDate: sprintEndStr,
+      weekStart: weekStartStr,
+      weekEnd: weekEndStr,
+      isMoodAnonymous,
+      totals,
+      days: weekDates.map(d => dayMap[d])
+    });
+  } catch (err) {
+    console.error("Lỗi lấy Weekly Mood Analytics:", err);
+    return res.status(500).json({ error: "Lỗi máy chủ khi lấy thống kê Mood tuần" });
   }
 }
 
@@ -878,6 +1132,11 @@ router.patch('/:sprintId/daily-standups/:id', updateDailyStandupHandler);
 router.get('/projects/:projectId/sprints/:sprintId/daily-digest', getDailyDigestHandler);
 router.get('/:projectId/sprints/:sprintId/daily-digest', getDailyDigestHandler);
 router.get('/:sprintId/daily-digest', getDailyDigestHandler);
+
+// Đăng ký endpoints "Mood tuần" (Weekly Mood Analytics)
+router.get('/projects/:projectId/sprints/:sprintId/weekly-mood', getWeeklyMoodHandler);
+router.get('/:projectId/sprints/:sprintId/weekly-mood', getWeeklyMoodHandler);
+router.get('/:sprintId/weekly-mood', getWeeklyMoodHandler);
 
 // Đăng ký endpoints Blocker Management ("Ai đang kẹt" & "Đã gỡ")
 router.get('/:sprintId/blockers', getSprintBlockersHandler);
@@ -912,7 +1171,14 @@ router.post('/project/:projectId', async (req, res) => {
 
 router.get('/project/:projectId', async (req, res) => {
   const { projectId } = req.params;
+  const userId = req.user?.userId;
   try {
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { isMoodAnonymous: true }
+    });
+    const isMoodAnonymous = Boolean(project?.isMoodAnonymous);
+
     const standups = await prisma.dailyStandup.findMany({
       where: {
         OR: [
@@ -928,7 +1194,12 @@ router.get('/project/:projectId', async (req, res) => {
         { createdAt: 'desc' }
       ]
     });
-    res.json(standups);
+
+    const sanitized = isMoodAnonymous
+      ? standups.map(s => ({ ...s, mood: s.userId === userId ? s.mood : null }))
+      : standups;
+
+    res.json(sanitized);
   } catch (err) {
     res.status(500).json({ error: "Lỗi server khi lấy danh sách Stand-up" });
   }

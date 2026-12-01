@@ -5,6 +5,7 @@ import {
     checkSprintTodayStandup 
 } from '../services/standupService';
 import { pickRandomFunPrompt } from '../config/daily-prompts.config';
+import { MOOD_OPTIONS, getMoodInfo, normalizeMoodKey } from '../config/mood.config';
 
 /**
  * QuickDailyStandupForm
@@ -34,7 +35,7 @@ export default function QuickDailyStandupForm({
     const [blockers, setBlockers] = useState('');
     const [blocked, setBlocked] = useState(false);
     const [blockerNote, setBlockerNote] = useState('');
-    const [mood, setMood] = useState('NORMAL');
+    const [mood, setMood] = useState(null);
     const [funPromptQuestion, setFunPromptQuestion] = useState(() => pickRandomFunPrompt()?.question || null);
     const [funPromptAnswer, setFunPromptAnswer] = useState('');
 
@@ -78,7 +79,7 @@ export default function QuickDailyStandupForm({
                     setBlockers(record.blockers || '');
                     setBlocked(Boolean(record.blocked));
                     setBlockerNote(record.blockerNote || '');
-                    setMood(record.mood || 'NORMAL');
+                    setMood(normalizeMoodKey(record.mood));
                     setFunPromptQuestion(record.funPromptQuestion || null);
                     setFunPromptAnswer(record.funPromptAnswer || '');
                     setIsEditing(false);
@@ -90,7 +91,7 @@ export default function QuickDailyStandupForm({
                     setBlockers('');
                     setBlocked(false);
                     setBlockerNote('');
-                    setMood('NORMAL');
+                    setMood(null);
                     const pickedPrompt = pickRandomFunPrompt();
                     setFunPromptQuestion(pickedPrompt?.question || null);
                     setFunPromptAnswer('');
@@ -106,7 +107,7 @@ export default function QuickDailyStandupForm({
                     setBlockers(existingStandup.blockers || '');
                     setBlocked(Boolean(existingStandup.blocked));
                     setBlockerNote(existingStandup.blockerNote || '');
-                    setMood(existingStandup.mood || 'NORMAL');
+                    setMood(normalizeMoodKey(existingStandup.mood));
                     setFunPromptQuestion(existingStandup.funPromptQuestion || null);
                     setFunPromptAnswer(existingStandup.funPromptAnswer || '');
                 }
@@ -129,6 +130,7 @@ export default function QuickDailyStandupForm({
             setBlockers(existingStandup.blockers || '');
             setBlocked(Boolean(existingStandup.blocked));
             setBlockerNote(existingStandup.blockerNote || '');
+            setMood(normalizeMoodKey(existingStandup.mood));
             setFunPromptQuestion(existingStandup.funPromptQuestion || null);
             setFunPromptAnswer(existingStandup.funPromptAnswer || '');
         }
@@ -206,7 +208,7 @@ export default function QuickDailyStandupForm({
             setBlockers(submittedStandup.blockers || '');
             setBlocked(Boolean(submittedStandup.blocked));
             setBlockerNote(submittedStandup.blockerNote || '');
-            setMood(submittedStandup.mood || 'NORMAL');
+            setMood(normalizeMoodKey(submittedStandup.mood));
             setFunPromptQuestion(submittedStandup.funPromptQuestion || null);
             setFunPromptAnswer(submittedStandup.funPromptAnswer || '');
         }
@@ -223,7 +225,7 @@ export default function QuickDailyStandupForm({
             setBlockers(submittedStandup.blockers || '');
             setBlocked(Boolean(submittedStandup.blocked));
             setBlockerNote(submittedStandup.blockerNote || '');
-            setMood(submittedStandup.mood || 'NORMAL');
+            setMood(normalizeMoodKey(submittedStandup.mood));
             setFunPromptQuestion(submittedStandup.funPromptQuestion || null);
             setFunPromptAnswer(submittedStandup.funPromptAnswer || '');
         }
@@ -258,7 +260,7 @@ export default function QuickDailyStandupForm({
                 yesterday_work: yesterdayWork.trim(),
                 today_plan: todayPlan.trim(),
                 blockers: blockers.trim(),
-                mood: mood || 'NORMAL',
+                mood: mood || null,
                 blocked: Boolean(blocked),
                 blocker_note: blocked ? blockerNote.trim() : null,
                 fun_prompt_question: funPromptQuestion || null,
@@ -441,13 +443,16 @@ export default function QuickDailyStandupForm({
                                         Same-Day Verified
                                     </span>
                                 )}
-                                {submittedStandup.mood && (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-on-surface text-[10px] font-bold flex items-center gap-1">
-                                        {submittedStandup.mood === 'HAPPY' ? '😄 Vui vẻ' :
-                                         submittedStandup.mood === 'TIRED' ? '😫 Mệt mỏi' :
-                                         submittedStandup.mood === 'STRESSED' ? '🤯 Căng thẳng' : '😐 Bình thường'}
-                                    </span>
-                                )}
+                                {(() => {
+                                    const submittedMood = getMoodInfo(submittedStandup.mood);
+                                    if (!submittedMood) return null;
+                                    return (
+                                        <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold flex items-center gap-1 ${submittedMood.badgeBg}`}>
+                                            <span>{submittedMood.emoji}</span>
+                                            <span>{submittedMood.shortLabel}</span>
+                                        </span>
+                                    );
+                                })()}
                             </div>
                             <p className="text-xs text-on-surface-variant/80 font-medium mt-0.5">
                                 Gửi lúc {formatTime(submittedStandup.createdAt || submittedStandup.date || submittedStandup.reportDate)}
@@ -632,38 +637,6 @@ export default function QuickDailyStandupForm({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
-                {/* CHỌN CẢM XÚC HÔM NAY (MOOD SELECTOR) */}
-                <div>
-                    <label className="block text-xs font-black text-on-surface-variant uppercase tracking-wider mb-2 ml-1">
-                        Cảm xúc & Tâm trạng làm việc hôm nay:
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[
-                            { key: 'HAPPY', label: 'Vui vẻ', emoji: '😄', desc: 'Năng suất cao', activeClass: 'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' },
-                            { key: 'NORMAL', label: 'Bình thường', emoji: '😐', desc: 'Ổn định', activeClass: 'border-sky-500 bg-sky-500/10 text-sky-800 dark:text-sky-300' },
-                            { key: 'TIRED', label: 'Mệt mỏi', emoji: '😫', desc: 'Cần nghỉ ngơi', activeClass: 'border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300' },
-                            { key: 'STRESSED', label: 'Quá tải', emoji: '🤯', desc: 'Cần hỗ trợ', activeClass: 'border-rose-500 bg-rose-500/10 text-rose-800 dark:text-rose-300' },
-                        ].map(item => (
-                            <button
-                                key={item.key}
-                                type="button"
-                                onClick={() => setMood(item.key)}
-                                className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${
-                                    mood === item.key 
-                                        ? `${item.activeClass} ring-2 ring-primary/20 font-bold shadow-sm` 
-                                        : 'border-outline-variant/15 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant'
-                                }`}
-                            >
-                                <span className="text-xl shrink-0">{item.emoji}</span>
-                                <div className="min-w-0">
-                                    <p className="text-xs font-bold leading-tight truncate">{item.label}</p>
-                                    <p className="text-[10px] opacity-60 leading-none mt-0.5 truncate">{item.desc}</p>
-                                </div>
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
                 {/* TRƯỜNG 1: Hôm qua đã hoàn thành việc gì? */}
                 <div>
                     <label 
@@ -907,6 +880,49 @@ export default function QuickDailyStandupForm({
                         />
                     </div>
                 )}
+
+                {/* ======================================================== */}
+                {/* PHẦN 6: BỘ CHỌN CẢM XÚC (MOOD EMOJI - AC1 OPTIONAL)      */}
+                {/* ======================================================== */}
+                <div className="p-4 rounded-2xl bg-surface-container-low/60 border border-outline-variant/15">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                            <span>Tâm trạng hôm nay của bạn?</span>
+                            <span className="text-[11px] font-medium text-on-surface-variant/75">(Không bắt buộc)</span>
+                        </label>
+                        {mood && (
+                            <button
+                                type="button"
+                                onClick={() => setMood(null)}
+                                className="text-[11px] font-semibold text-on-surface-variant/70 hover:text-on-surface underline underline-offset-2 cursor-pointer"
+                            >
+                                Bỏ chọn
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {MOOD_OPTIONS.map(item => {
+                            const isSelected = mood === item.key;
+                            return (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    aria-pressed={isSelected}
+                                    onClick={() => setMood(prev => (prev === item.key ? null : item.key))}
+                                    className={`px-3 py-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-2.5 text-left ${
+                                        isSelected
+                                            ? `${item.activeClass} font-bold shadow-sm scale-[1.01]`
+                                            : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container hover:border-outline-variant/40 text-on-surface-variant'
+                                    }`}
+                                >
+                                    <span className="text-2xl leading-none shrink-0">{item.emoji}</span>
+                                    <span className="text-xs font-bold leading-snug">{item.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
 
                 {/* Submit button & Shortcut hint */}
                 <div className="pt-2">

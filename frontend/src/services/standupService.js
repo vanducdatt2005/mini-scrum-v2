@@ -97,6 +97,36 @@ export const getMyDailyStreak = async (sprintId = null) => {
     return response.data;
 };
 
+/**
+ * Lấy dữ liệu biểu đồ tổng hợp "Mood tuần" trong Sprint (AC2)
+ * GET /api/projects/:projectId/sprints/:sprintId/weekly-mood?weekStart=YYYY-MM-DD
+ */
+export const getWeeklyMood = async (projectId, sprintId, weekStart = '') => {
+    const params = {};
+    if (weekStart) params.weekStart = weekStart;
+
+    try {
+        const response = await api.get(`/projects/${projectId}/sprints/${sprintId}/weekly-mood`, { params });
+        return response.data;
+    } catch (err) {
+        const response = await api.get(`/sprints/${sprintId}/weekly-mood`, { params });
+        return response.data;
+    }
+};
+
+/**
+ * Lấy / Cập nhật cấu hình ẩn danh Mood cho Project Settings (DoD)
+ */
+export const getProjectSettings = async (projectId) => {
+    const response = await api.get(`/projects/${projectId}/settings`);
+    return response.data;
+};
+
+export const updateProjectSettings = async (projectId, data) => {
+    const response = await api.patch(`/projects/${projectId}/settings`, data);
+    return response.data;
+};
+
 // ==========================================
 // TƯƠNG THÍCH VỚI DỰ ÁN (PROJECT-LEVEL FALLBACK)
 // ==========================================

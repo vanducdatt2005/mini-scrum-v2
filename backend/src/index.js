@@ -19,6 +19,7 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const retroRoutes = require('./routes/retroRoutes');
 const { getUserDailyStreak } = require('./services/streakService');
+const { calculateSprintVelocity } = require('./services/velocityService');
 const { recordActivity, diffAndRecord, logActivity } = require('./services/activityService');
 const { sendTaskAssignmentNotification } = require('./services/notificationService');
 
@@ -343,35 +344,133 @@ app.get("/api/project/:id", async (req, res) => {
   }
 });
 
-// CẬP NHẬT PROJECT (US-036 - Extend)
+// CẬP NHẬT PROJECT & SETTINGS (US-036 + Anonymous Mood Settings)
 app.patch("/api/project/:id", authMiddleware, async (req, res) => {
   const { id } = req.params;
-  const { name, description, goal } = req.body;
+  const { name, description, goal, isMoodAnonymous } = req.body;
   const userId = req.user.userId;
 
   try {
-    // Kiểm tra quyền (CHỈ PO hoặc SM)
+    // Kiểm tra quyền (PO, SM hoặc System ADMIN)
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId, projectId: id } },
     });
+    const isAdmin = req.user.role === "ADMIN";
+    const memberRole = (member?.role || "").toUpperCase();
+    const isPrivileged = isAdmin || ["PO", "PRODUCT_OWNER", "SM", "SCRUM_MASTER", "ADMIN"].includes(memberRole);
 
-    if (!member || (member.role !== "PO" && member.role !== "SM")) {
+    if (!isPrivileged) {
       return res.status(403).json({ error: "Bạn không có quyền chỉnh sửa thông tin dự án này." });
+    }
+
+    const updateData = {
+      name: name || undefined,
+      description: description !== undefined ? description : undefined,
+      goal: goal !== undefined ? goal : undefined,
+    };
+
+    if (typeof isMoodAnonymous === "boolean") {
+      updateData.isMoodAnonymous = isMoodAnonymous;
     }
 
     const updatedProject = await prisma.project.update({
       where: { id },
-      data: {
-        name: name || undefined,
-        description: description !== undefined ? description : undefined,
-        goal: goal !== undefined ? goal : undefined,
-      },
+      data: updateData,
     });
 
     res.json({ message: "Cập nhật dự án thành công", project: updatedProject });
   } catch (err) {
     console.error("Update project error:", err);
     res.status(500).json({ error: "Lỗi khi cập nhật dự án" });
+  }
+});
+
+// API Lấy cấu hình Project Settings
+app.get("/api/projects/:projectId/settings", authMiddleware, async (req, res) => {
+  const { projectId } = req.params;
+  const userId = req.user.userId;
+
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, name: true, isMoodAnonymous: true },
+    });
+
+    if (!project) {
+      return res.status(404).json({ error: "Không tìm thấy Project" });
+    }
+
+    const member = await prisma.projectMember.findFirst({
+      where: { userId, projectId, status: "ACCEPTED" },
+    });
+
+    if (!member && req.user.role !== "ADMIN") {
+      return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
+    }
+
+    res.json({
+      projectId: project.id,
+      name: project.name,
+      isMoodAnonymous: Boolean(project.isMoodAnonymous),
+    });
+  } catch (err) {
+    console.error("Get project settings error:", err);
+    res.status(500).json({ error: "Lỗi khi lấy cấu hình dự án" });
+  }
+});
+
+// API Cập nhật Project Settings (DoD - Anonymous Mood Toggle cho SM / PO / Admin)
+app.patch("/api/projects/:projectId/settings", authMiddleware, async (req, res) => {
+  const { projectId } = req.params;
+  const userId = req.user.userId;
+
+  try {
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { id: true, name: true, isMoodAnonymous: true },
+    });
+
+    if (!project) {
+      return res.status(404).json({ error: "Không tìm thấy Project" });
+    }
+
+    const member = await prisma.projectMember.findFirst({
+      where: { userId, projectId, status: "ACCEPTED" },
+    });
+
+    const isSystemAdmin = req.user.role === "ADMIN";
+    const memberRole = (member?.role || "").toUpperCase();
+    const canEditSettings = isSystemAdmin || ["SM", "SCRUM_MASTER", "PO", "PRODUCT_OWNER", "ADMIN"].includes(memberRole);
+
+    if (!canEditSettings) {
+      return res.status(403).json({
+        error: "Chỉ Scrum Master, Product Owner hoặc Admin mới có quyền thay đổi cấu hình dự án",
+        code: "FORBIDDEN_SETTINGS",
+      });
+    }
+
+    const rawToggle = req.body.isMoodAnonymous !== undefined ? req.body.isMoodAnonymous : req.body.is_mood_anonymous;
+    if (typeof rawToggle !== "boolean") {
+      return res.status(400).json({
+        error: "Trường isMoodAnonymous phải là kiểu boolean (true / false)",
+      });
+    }
+
+    const updated = await prisma.project.update({
+      where: { id: projectId },
+      data: { isMoodAnonymous: rawToggle },
+      select: { id: true, name: true, isMoodAnonymous: true },
+    });
+
+    res.json({
+      message: "Cập nhật cấu hình dự án thành công",
+      projectId: updated.id,
+      isMoodAnonymous: updated.isMoodAnonymous,
+      project: updated,
+    });
+  } catch (err) {
+    console.error("Update project settings error:", err);
+    res.status(500).json({ error: "Lỗi khi cập nhật cấu hình dự án" });
   }
 });
 
@@ -1291,6 +1390,52 @@ app.get("/api/analytics/:projectId/sprint/:sprintId/burndown", authMiddleware, a
   }
 });
 
+// 2. VELOCITY REPORT API (Chuẩn hóa theo Project Membership & Pure Function calculateSprintVelocity)
+app.get("/api/projects/:projectId/reports/velocity", authMiddleware, async (req, res) => {
+  const { projectId } = req.params;
+  const requesterId = req.user.userId;
+  const limitParam = parseInt(req.query.limit, 10);
+  const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 20) : 10;
+
+  try {
+    // Guard phân quyền: Kiểm tra người dùng hiện tại thuộc Project :projectId (hoặc Admin)
+    const member = await prisma.projectMember.findFirst({
+      where: { userId: requesterId, projectId, status: 'ACCEPTED' }
+    });
+    const isAdmin = req.user.role === 'ADMIN';
+
+    if (!member && !isAdmin) {
+      return res.status(403).json({
+        error: "Bạn không phải thành viên của dự án này",
+        code: "FORBIDDEN_PROJECT_ACCESS"
+      });
+    }
+
+    const sprints = await prisma.sprint.findMany({
+      where: {
+        projectId,
+        status: { in: ['COMPLETED', 'CLOSED'] }
+      },
+      include: {
+        stories: {
+          select: { id: true, status: true, storyPoints: true }
+        }
+      },
+      orderBy: [
+        { endDate: 'asc' },
+        { createdAt: 'asc' }
+      ]
+    });
+
+    const result = calculateSprintVelocity(sprints, { limit });
+    res.json(result);
+  } catch (err) {
+    console.error("[Reports] Velocity calculation error:", err);
+    res.status(500).json({ error: "Lỗi tính toán báo cáo Velocity" });
+  }
+});
+
+// 2b. LEGACY ANALYTICS VELOCITY (Tương thích ngược)
 app.get("/api/analytics/:projectId/velocity", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
   const requesterId = req.user.userId;
@@ -1306,25 +1451,22 @@ app.get("/api/analytics/:projectId/velocity", authMiddleware, async (req, res) =
 
     console.log(`[Analytics] Fetching Velocity for project: ${projectId}`);
     const sprints = await prisma.sprint.findMany({
-      where: { projectId, status: 'COMPLETED' },
-      include: { stories: true },
-      orderBy: { createdAt: 'asc' }
+      where: { projectId, status: { in: ['COMPLETED', 'CLOSED'] } },
+      include: {
+        stories: {
+          select: { id: true, status: true, storyPoints: true }
+        }
+      },
+      orderBy: [{ endDate: 'asc' }, { createdAt: 'asc' }]
     });
 
-    console.log(`[Analytics] Found ${sprints.length} completed sprints for velocity.`);
-
-    const data = sprints.map(sprint => {
-      const commitment = sprint.stories.reduce((sum, s) => sum + (s.storyPoints || 0), 0);
-      const completed = sprint.stories
-        .filter(s => s.status === 'DONE')
-        .reduce((sum, s) => sum + (s.storyPoints || 0), 0);
-
-      return {
-        name: sprint.name,
-        commitment,
-        completed
-      };
-    });
+    const velocityResult = calculateSprintVelocity(sprints, { limit: 10 });
+    const data = velocityResult.sprints.map(sp => ({
+      ...sp,
+      name: sp.sprintName,
+      commitment: sp.committedPoints,
+      completed: sp.completedPoints
+    }));
 
     res.json(data);
   } catch (err) {
@@ -1449,28 +1591,6 @@ app.get("/api/analytics/:projectId/sprint/:sprintId/report", authMiddleware, asy
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Lỗi xuất báo cáo" });
-  }
-});
-
-// US-037: CHỈNH SỬA THÔNG TIN PROJECT (giữ nguyên từ code 1, có auth)
-app.patch("/api/project/:id", authMiddleware, async (req, res) => {
-  const { id } = req.params;
-  const { name, description, goal } = req.body;
-  try {
-    console.log("Đang xử lý update cho ID:", id);
-    const updatedProject = await prisma.project.update({
-      where: { id },
-      data: {
-        name: name !== undefined ? name : undefined,
-        description: description !== undefined ? description : undefined,
-        goal: goal !== undefined ? goal : undefined,
-      },
-    });
-    console.log("Update thành công!");
-    res.json({ message: "Thành công", project: updatedProject });
-  } catch (err) {
-    console.error("Lỗi Prisma:", err.message);
-    res.status(500).json({ error: "Lỗi kết nối Database hoặc ID không tồn tại" });
   }
 });
 

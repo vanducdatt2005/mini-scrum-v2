@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getDailyDigest } from '../services/standupService';
+import { MOOD_OPTIONS, getMoodInfo, normalizeMoodKey } from '../config/mood.config';
 
 /**
  * DailyDigestBoard - "Bản tin hôm nay" (Daily Digest / Team Standup Board)
@@ -82,45 +83,18 @@ export default function DailyDigestBoard({
         return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     };
 
-    // Map cảm xúc ra biểu tượng và nhãn
-    const MOOD_MAP = {
-        HAPPY: {
-            emoji: '😄',
-            label: 'Vui vẻ',
-            desc: 'Năng suất cao',
-            badgeBg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
-        },
-        NORMAL: {
-            emoji: '😐',
-            label: 'Bình thường',
-            desc: 'Ổn định',
-            badgeBg: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
-        },
-        TIRED: {
-            emoji: '😫',
-            label: 'Mệt mỏi',
-            desc: 'Cần nghỉ ngơi',
-            badgeBg: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
-        },
-        STRESSED: {
-            emoji: '🤯',
-            label: 'Quá tải',
-            desc: 'Cần hỗ trợ',
-            badgeBg: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25'
-        }
-    };
-
     const summary = digestData.summary || { totalMembers: 0, submittedCount: 0, blockedCount: 0 };
     const items = digestData.items || [];
+    const isMoodAnonymous = Boolean(digestData.isMoodAnonymous);
 
     // Tìm những thành viên chưa gửi bài hôm nay
     const submittedUserIds = new Set(items.map(i => i.userId));
     const unsubmittedMembers = members.filter(m => !submittedUserIds.has(m.userId));
 
-    // Thống kê tâm trạng
-    const moodCounts = items.reduce((acc, it) => {
-        const m = it.mood || 'NORMAL';
-        acc[m] = (acc[m] || 0) + 1;
+    // Thống kê tâm trạng (ưu tiên moodCounts tổng hợp từ backend để vẫn hiện thống kê chung khi bật ẩn danh)
+    const moodCounts = summary.moodCounts || items.reduce((acc, it) => {
+        const m = normalizeMoodKey(it.mood);
+        if (m) acc[m] = (acc[m] || 0) + 1;
         return acc;
     }, {});
 
@@ -278,22 +252,23 @@ export default function DailyDigestBoard({
                             <span className="material-symbols-outlined text-xl">sentiment_satisfied</span>
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant opacity-70 mb-1">
-                                Cảm xúc nhóm
-                            </p>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-on-surface flex items-center gap-1">
-                                    😄 {moodCounts.HAPPY || 0}
-                                </span>
-                                <span className="text-xs font-bold text-on-surface flex items-center gap-1">
-                                    😐 {moodCounts.NORMAL || 0}
-                                </span>
-                                <span className="text-xs font-bold text-on-surface flex items-center gap-1">
-                                    😫 {moodCounts.TIRED || 0}
-                                </span>
-                                <span className="text-xs font-bold text-on-surface flex items-center gap-1">
-                                    🤯 {moodCounts.STRESSED || 0}
-                                </span>
+                            <div className="flex items-center gap-2 mb-1">
+                                <p className="text-[10px] font-black uppercase tracking-wider text-on-surface-variant opacity-70">
+                                    Cảm xúc nhóm
+                                </p>
+                                {isMoodAnonymous && (
+                                    <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[9px] font-bold">
+                                        🔒 Ẩn danh
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                {MOOD_OPTIONS.map(opt => (
+                                    <span key={opt.key} title={opt.label} className="text-xs font-bold text-on-surface flex items-center gap-1">
+                                        <span>{opt.emoji}</span>
+                                        <span>{moodCounts[opt.key] || 0}</span>
+                                    </span>
+                                ))}
                             </div>
                         </div>
                     </div>
@@ -410,7 +385,7 @@ export default function DailyDigestBoard({
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-in fade-in duration-500">
                     {filteredItems.map((item) => {
-                        const moodInfo = MOOD_MAP[item.mood] || MOOD_MAP.NORMAL;
+                        const moodInfo = !isMoodAnonymous ? getMoodInfo(item.mood) : null;
                         const isBlocked = Boolean(item.blocked);
                         const isResolved = item.blockerStatus === 'CLOSED';
 
@@ -447,14 +422,16 @@ export default function DailyDigestBoard({
                                             </div>
                                         </div>
 
-                                        {/* Mood Icon Badge */}
-                                        <div
-                                            className={`px-2.5 py-1 rounded-xl text-xs font-bold border flex items-center gap-1.5 shrink-0 ${moodInfo.badgeBg}`}
-                                            title={`Tâm trạng: ${moodInfo.label} (${moodInfo.desc})`}
-                                        >
-                                            <span className="text-base leading-none">{moodInfo.emoji}</span>
-                                            <span className="text-[11px] font-black">{moodInfo.label}</span>
-                                        </div>
+                                        {/* Mood Icon Badge (ẩn hoàn toàn khi Project bật isMoodAnonymous = true) */}
+                                        {!isMoodAnonymous && moodInfo && (
+                                            <div
+                                                className={`px-2.5 py-1 rounded-xl text-xs font-bold border flex items-center gap-1.5 shrink-0 ${moodInfo.badgeBg}`}
+                                                title={`Tâm trạng: ${moodInfo.label}`}
+                                            >
+                                                <span className="text-base leading-none">{moodInfo.emoji}</span>
+                                                <span className="text-[11px] font-black">{moodInfo.shortLabel}</span>
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* BADGE CẢNH BÁO ĐANG KẸT / ĐÃ GỠ (AC1) */}

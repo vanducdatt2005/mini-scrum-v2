@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { getMoodInfo } from '../config/mood.config';
 
-export default function StandupHistory({ standups, members }) {
+export default function StandupHistory({ standups, members, isMoodAnonymous = false }) {
     const [expandedDates, setExpandedDates] = useState({});
 
     // Group standups by date
@@ -104,7 +105,20 @@ export default function StandupHistory({ standups, members }) {
                                                         {log.user.fullName?.[0] || log.user.email[0].toUpperCase()}
                                                     </div>
                                                     <div>
-                                                        <p className="font-bold text-on-surface text-sm">{log.user.fullName || log.user.email}</p>
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <p className="font-bold text-on-surface text-sm">{log.user.fullName || log.user.email}</p>
+                                                            {(() => {
+                                                                if (isMoodAnonymous) return null;
+                                                                const moodInfo = getMoodInfo(log.mood);
+                                                                if (!moodInfo) return null;
+                                                                return (
+                                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center gap-1 ${moodInfo.badgeBg}`}>
+                                                                        <span>{moodInfo.emoji}</span>
+                                                                        <span>{moodInfo.shortLabel}</span>
+                                                                    </span>
+                                                                );
+                                                            })()}
+                                                        </div>
                                                         <p className="text-[10px] text-on-surface-variant font-medium opacity-60">Lúc {formatDate(log.createdAt || log.date || log.reportDate)}</p>
                                                     </div>
                                                 </div>

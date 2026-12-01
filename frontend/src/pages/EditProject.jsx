@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { updateProjectSettings } from '../services/standupService';
 import { toast } from 'react-hot-toast';
 
 export default function EditProject() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ name: '', description: '', goal: '' });
+  const [isMoodAnonymous, setIsMoodAnonymous] = useState(false);
+  const [savingToggle, setSavingToggle] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
 
@@ -19,6 +22,7 @@ export default function EditProject() {
           description: res.data.description || '', 
           goal: res.data.goal || '' 
         });
+        setIsMoodAnonymous(Boolean(res.data.isMoodAnonymous));
       } catch (err) {
         toast.error(err.response?.data?.error || 'Không thể tải thông tin dự án.');
       } finally {
@@ -30,11 +34,30 @@ export default function EditProject() {
 
   const handleChange = (e) => setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
 
+  const handleToggleMoodAnonymous = async () => {
+    const nextValue = !isMoodAnonymous;
+    setIsMoodAnonymous(nextValue);
+    setSavingToggle(true);
+    try {
+      await updateProjectSettings(id, { isMoodAnonymous: nextValue });
+      toast.success(
+        nextValue
+          ? 'Đã bật chế độ Ẩn danh cảm xúc (Anonymous Mood).'
+          : 'Đã tắt chế độ Ẩn danh cảm xúc.'
+      );
+    } catch (err) {
+      setIsMoodAnonymous(!nextValue);
+      toast.error(err.response?.data?.error || 'Bạn không có quyền thay đổi cấu hình này.');
+    } finally {
+      setSavingToggle(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitLoading(true);
     try {
-      await api.patch(`/project/${id}`, formData);
+      await api.patch(`/project/${id}`, { ...formData, isMoodAnonymous });
       toast.success('Cập nhật dự án thành công!');
       setTimeout(() => navigate(`/dashboard`), 1000);
     } catch (err) {
@@ -120,6 +143,53 @@ export default function EditProject() {
                   className="w-full bg-surface-container-low px-6 py-4 rounded-2xl border border-outline-variant/10 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-sm font-medium text-on-surface placeholder:text-on-surface-variant/30 min-h-[160px] resize-none"
                   disabled={submitLoading}
                 />
+              </div>
+
+              {/* Cấu hình Ẩn danh cảm xúc (Anonymous Mood - DoD) */}
+              <div className="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/15 flex items-start sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                    isMoodAnonymous ? 'bg-violet-500/15 text-violet-600' : 'bg-primary/10 text-primary'
+                  }`}>
+                    <span className="material-symbols-outlined text-xl">
+                      {isMoodAnonymous ? 'visibility_off' : 'mood'}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-black text-on-surface">
+                        Ẩn danh cảm xúc (Anonymous Mood)
+                      </h3>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        isMoodAnonymous
+                          ? 'bg-violet-500/15 text-violet-700'
+                          : 'bg-surface-container-highest text-on-surface-variant'
+                      }`}>
+                        {isMoodAnonymous ? 'Đang bật' : 'Đang tắt'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-on-surface-variant/80 font-medium mt-1 leading-relaxed">
+                      Khi bật, biểu đồ Mood tuần chỉ hiển thị tổng số lượng cảm xúc mỗi ngày mà không hiển thị tên thành viên
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isMoodAnonymous}
+                  disabled={savingToggle || submitLoading}
+                  onClick={handleToggleMoodAnonymous}
+                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
+                    isMoodAnonymous ? 'bg-violet-600' : 'bg-surface-container-highest'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      isMoodAnonymous ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
               </div>
 
               <div className="pt-6 flex flex-col sm:flex-row items-center gap-4">

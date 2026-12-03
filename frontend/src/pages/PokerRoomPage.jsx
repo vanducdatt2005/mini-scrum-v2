@@ -733,6 +733,19 @@ export default function PokerRoomPage() {
 
         {/* Nút hành động */}
         <div className="flex items-center gap-2 md:gap-3">
+          {/* US-040: Nút mở Bảng xếp hạng Hall of Estimate */}
+          {project?.id && (
+            <button
+              type="button"
+              onClick={() => navigate(`/projects/${project.id}/hall-of-estimate`)}
+              className="px-2.5 py-1 rounded-full text-[11px] font-bold border bg-amber-500/10 text-amber-800 border-amber-500/30 hover:bg-amber-500/20 transition-all flex items-center gap-1"
+              title="Mở bảng xếp hạng Hall of Estimate (chỉ vui, không tính điểm môn)"
+            >
+              <span className="material-symbols-outlined text-xs text-amber-600">emoji_events</span>
+              <span className="hidden lg:inline">Hall of Estimate</span>
+            </button>
+          )}
+
           {/* US-039: Mini-game Đồng thuận Streak & Count */}
           <div 
             className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition-all bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-amber-500/30 text-amber-800 shadow-2xs"
@@ -1301,13 +1314,22 @@ export default function PokerRoomPage() {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => navigate(`/projects/${project.id}/board`)}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shrink-0"
-                  >
-                    <span className="material-symbols-outlined text-sm">dashboard</span>
-                    <span>Xem Backlog</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => navigate(`/projects/${project.id}/hall-of-estimate`)}
+                      className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-sm">emoji_events</span>
+                      <span>Hall of Estimate</span>
+                    </button>
+                    <button
+                      onClick={() => navigate(`/projects/${project.id}/board`)}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-sm">dashboard</span>
+                      <span>Xem Backlog</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

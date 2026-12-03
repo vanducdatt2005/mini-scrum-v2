@@ -1,5 +1,6 @@
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
+const { persistPokerRoundVotes, parseNumericVote } = require("./services/pokerLeaderboardService");
 
 let io = null;
 
@@ -395,8 +396,8 @@ function initSocket(server, prisma) {
 
         // US-039 AC1 & AC2: Kiểm tra đồng thuận (mọi lá số giống nhau, bỏ lá đặc biệt)
         const numericVotes = votedMembers
-          .map(m => parseFloat(m.vote))
-          .filter(v => !isNaN(v));
+          .map(m => parseNumericVote(m.vote))
+          .filter(v => v !== null);
 
         const isConsensus = numericVotes.length > 0 && Math.max(...numericVotes) === Math.min(...numericVotes);
 
@@ -414,6 +415,11 @@ function initSocket(server, prisma) {
           hasVoted: m.hasVoted,
           vote: m.vote
         }));
+
+        // US-040: Lưu lại kết quả vote của vòng vừa lật để phục vụ Hall of Estimate theo Sprint
+        persistPokerRoundVotes(prisma, cleanCode, membersList).catch((err) => {
+          console.warn('Lưu PokerVote khi reveal thất bại:', err.message);
+        });
 
         io.to(roomChannel).emit("poker:stateUpdate", {
           roomCode: cleanCode,

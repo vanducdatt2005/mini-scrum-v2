@@ -18,6 +18,7 @@ import Reports from './pages/Reports';
 import SprintSummary from './pages/SprintSummary';
 import Settings from './pages/Settings';
 import PokerRoomPage from './pages/PokerRoomPage';
+import HallOfEstimatePage from './pages/HallOfEstimatePage';
 import RetroPage from './pages/RetroPage';
 
 function App() {
@@ -49,6 +50,9 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             {/* US-033: PLANNING POKER ROOM */}
             <Route path="/poker/:roomCode" element={<PokerRoomPage />} />
+            {/* US-040: HALL OF ESTIMATE (BẢNG XẾP HẠNG VUI POKER THEO SPRINT) */}
+            <Route path="/projects/:projectId/hall-of-estimate" element={<HallOfEstimatePage />} />
+            <Route path="/hall-of-estimate" element={<HallOfEstimatePage />} />
           </Routes>
         </NotificationProvider>
       </SidebarProvider>

@@ -30,6 +30,7 @@ model User {
   retroSessions   RetroSession[]       @relation("CreatedRetroSessions")
   retroNotes      RetroNote[]          @relation("AuthoredRetroNotes")
   retroVotes      RetroVote[]          @relation("UserRetroVotes")
+  pokerVotes      PokerVote[]          @relation("UserPokerVotes")
 }
 
 model Project {
@@ -51,13 +52,15 @@ model Project {
 }
 
 model ProjectMember {
-  id        String  @id @default(cuid())
-  userId    String
-  projectId String
-  role      String
-  status    String  @default("ACCEPTED")
-  project   Project @relation(fields: [projectId], references: [id])
-  user      User    @relation(fields: [userId], references: [id])
+  id            String  @id @default(cuid())
+  userId        String
+  projectId     String
+  role          String
+  status        String  @default("ACCEPTED")
+  nickname      String? @map("nickname")
+  projectAvatar String? @map("project_avatar")
+  project       Project @relation(fields: [projectId], references: [id])
+  user          User    @relation(fields: [userId], references: [id])
 
   @@unique([userId, projectId])
 }
@@ -76,6 +79,7 @@ model Sprint {
   summary   SprintSummary? // Kết quả tổng kết Sprint
   retroSessions RetroSession[]
   standups  DailyStandup[]
+  pokerRooms PokerRoom[]
 }
 
 model UserStory {
@@ -337,22 +341,47 @@ model ActivityLog {
 
 
 model PokerRoom {
-  id          String    @id @default(cuid())
-  roomCode    String    @unique
-  name        String
-  status      String    @default("ACTIVE") // ACTIVE, CLOSED
-  storyId     String
-  userStory   UserStory @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  projectId   String
-  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdById String
-  createdBy   User      @relation("CreatedPokerRooms", fields: [createdById], references: [id])
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id           String      @id @default(cuid())
+  roomCode     String      @unique
+  name         String
+  status       String      @default("ACTIVE") // ACTIVE, CLOSED
+  storyId      String
+  userStory    UserStory   @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprintId     String?     @map("sprint_id")
+  sprint       Sprint?     @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  medianPoints Float?      @map("median_points")
+  finalPoints  Int?        @map("final_points")
+  closedAt     DateTime?   @map("closed_at")
+  createdById  String
+  createdBy    User        @relation("CreatedPokerRooms", fields: [createdById], references: [id])
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  votes        PokerVote[]
 
   @@index([storyId])
   @@index([projectId])
+  @@index([sprintId])
   @@index([roomCode])
+}
+
+model PokerVote {
+  id         String    @id @default(cuid())
+  roomId     String    @map("room_id")
+  room       PokerRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId     String    @map("user_id")
+  user       User      @relation("UserPokerVotes", fields: [userId], references: [id], onDelete: Cascade)
+  voteValue  String    @map("vote_value")
+  numericVal Float?    @map("numeric_val")
+  hitMedian  Boolean   @default(false) @map("hit_median")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("poker_votes")
 }
 
 model RetroSession {

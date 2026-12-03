@@ -18,6 +18,8 @@ const sprintSummaryRoutes = require('./routes/sprintSummaryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const retroRoutes = require('./routes/retroRoutes');
+const pokerLeaderboardRoutes = require('./routes/pokerLeaderboardRoutes');
+const { persistPokerRoundVotes } = require('./services/pokerLeaderboardService');
 const { getUserDailyStreak } = require('./services/streakService');
 const { calculateSprintVelocity } = require('./services/velocityService');
 const { recordActivity, diffAndRecord, logActivity } = require('./services/activityService');
@@ -72,6 +74,7 @@ app.use('/api/attachments', attachmentRoutes);
 app.use('/api', notificationRoutes);
 app.use('/api', activityRoutes);
 app.use('/api', retroRoutes);
+app.use('/api', pokerLeaderboardRoutes);
 
 
 // Middleware auth (dùng cho tất cả route cần quyền)
@@ -1914,6 +1917,7 @@ app.post("/api/userstory/:storyId/poker-room", authMiddleware, async (req, res) 
           status: 'ACTIVE',
           storyId: story.id,
           projectId: story.projectId,
+          sprintId: story.sprintId || null,
           createdById: userId
         },
         include: {
@@ -2027,7 +2031,10 @@ app.post("/api/poker-room/:id/close", authMiddleware, async (req, res) => {
   const userId = req.user.userId;
 
   try {
-    const room = await prisma.pokerRoom.findUnique({ where: { id } });
+    const room = await prisma.pokerRoom.findUnique({
+      where: { id },
+      include: { userStory: { select: { sprintId: true } } }
+    });
     if (!room) return res.status(404).json({ error: "Phòng Poker không tồn tại" });
 
     const member = await prisma.projectMember.findUnique({
@@ -2038,9 +2045,26 @@ app.post("/api/poker-room/:id/close", authMiddleware, async (req, res) => {
       return res.status(403).json({ error: "Bạn không có quyền đóng phòng Poker này" });
     }
 
+    const roomCodeClean = room.roomCode.toUpperCase().trim();
+    if (global.pokerRoomsState && global.pokerRoomsState.has(roomCodeClean)) {
+      const socketRoomState = global.pokerRoomsState.get(roomCodeClean);
+      if (socketRoomState?.isRevealed && socketRoomState.members?.size > 0) {
+        await persistPokerRoundVotes(
+          prisma,
+          room.id,
+          Array.from(socketRoomState.members.values())
+        );
+      }
+      socketRoomState.status = 'CLOSED';
+    }
+
     const updated = await prisma.pokerRoom.update({
       where: { id },
-      data: { status: 'CLOSED' }
+      data: {
+        status: 'CLOSED',
+        closedAt: new Date(),
+        sprintId: room.userStory?.sprintId || room.sprintId || null
+      }
     });
 
     res.json({ message: "Đã đóng phòng Poker", room: updated });
@@ -2096,6 +2120,15 @@ app.post(["/api/poker-room/:id/finalize", "/api/poker-room/:id/save-estimate"], 
       return res.status(400).json({ error: "Điểm Story Points không hợp lệ. Vui lòng nhập hoặc chọn số điểm hợp lệ." });
     }
 
+    // US-040: Đồng bộ phiếu vote từ bộ nhớ WebSocket xuống DB trước khi đóng phòng
+    if (socketRoomState && socketRoomState.members?.size > 0) {
+      await persistPokerRoundVotes(
+        prisma,
+        room.id,
+        Array.from(socketRoomState.members.values())
+      );
+    }
+
     // AC1: Cập nhật US.points
     const updatedStory = await prisma.userStory.update({
       where: { id: room.storyId },
@@ -2105,7 +2138,12 @@ app.post(["/api/poker-room/:id/finalize", "/api/poker-room/:id/save-estimate"], 
     // AC1: Phòng -> Closed
     const updatedRoom = await prisma.pokerRoom.update({
       where: { id: room.id },
-      data: { status: 'CLOSED' }
+      data: {
+        status: 'CLOSED',
+        finalPoints: points,
+        closedAt: new Date(),
+        sprintId: room.userStory?.sprintId || room.sprintId || null
+      }
     });
 
     if (socketRoomState) {

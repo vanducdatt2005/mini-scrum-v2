@@ -11,7 +11,7 @@ export default function Reports() {
   const navigate = useNavigate();
   const [sprints, setSprints] = useState([]);
   const [selectedSprintId, setSelectedSprintId] = useState('');
-  const [burndownData, setBurndownData] = useState([]);
+  const [burndownData, setBurndownData] = useState(null);
   const [velocityReport, setVelocityReport] = useState({ unit: 'Story Points', averageVelocity: 0, totalCompletedSprints: 0, sprints: [] });
   // 'burndown' | 'velocity' | 'summary' | 'mood'
   const [activeTab, setActiveTab] = useState('burndown');
@@ -74,7 +74,7 @@ export default function Reports() {
         })
         .catch(err => {
           console.error(err);
-          setBurndownData([]);
+          setBurndownData(null);
           setIsBurndownLoading(false);
           setError("Không thể tải dữ liệu Burndown");
         });
@@ -377,31 +377,45 @@ export default function Reports() {
               <div className="bg-white p-8 md:p-12 rounded-[3.5rem] border border-outline-variant/10 shadow-xl shadow-primary/5 min-h-[560px] flex flex-col relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
 
-                <div className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+                <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
                   <div>
                     <h2 className="text-2xl font-black text-on-surface font-['Manrope'] mb-1">
                       {activeTab === 'burndown' ? 'Tiến độ hoàn thành (Burndown Chart)' : 'Tốc độ thực hiện (Velocity Chart)'}
                     </h2>
                     <p className="text-sm font-medium text-on-surface-variant opacity-70">
                       {activeTab === 'burndown'
-                        ? 'Theo dõi số điểm còn lại qua từng ngày của Sprint'
+                        ? 'Theo dõi số giờ còn lại qua từng ngày của Sprint'
                         : 'So sánh lượng điểm mục tiêu và thực tế qua các Sprint'}
                     </p>
                   </div>
 
-                  {activeTab === 'burndown' && burndownData.length > 0 && (
-                    <div className="flex gap-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full bg-primary" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Thực tế</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full bg-slate-400" />
-                        <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Lý tưởng</span>
-                      </div>
+                  {activeTab === 'burndown' && burndownData && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="px-3.5 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-black">
+                        Tổng công việc: {burndownData.total ?? 0} giờ
+                      </span>
+                      {burndownData.points?.length > 0 && (
+                        <div className="flex gap-4">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-full bg-primary" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Thực tế</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-full bg-slate-400" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Lý tưởng</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
+
+                {activeTab === 'burndown' && burndownData?.tasksWithoutEstimate > 0 && (
+                  <div className="mb-6 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold flex items-center gap-2.5 relative z-10">
+                    <span className="material-symbols-outlined text-amber-600 text-xl">warning</span>
+                    <span>{burndownData.tasksWithoutEstimate} Task chưa có ước lượng giờ</span>
+                  </div>
+                )}
 
                 <div className="flex-1 flex flex-col justify-center relative z-10">
                   {error ? (
@@ -416,7 +430,10 @@ export default function Reports() {
                       <span className="font-bold text-sm tracking-tight">Đang xử lý dữ liệu...</span>
                     </div>
                   ) : (
-                    <BurndownChart data={burndownData} />
+                    <BurndownChart
+                      data={burndownData?.points || []}
+                      message={burndownData?.message || ''}
+                    />
                   )}
                 </div>
 

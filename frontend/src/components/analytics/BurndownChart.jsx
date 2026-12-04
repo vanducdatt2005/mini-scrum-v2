@@ -1,5 +1,22 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
+const getEvenlySpacedTicks = (points, maxTicks = 7) => {
+  if (!points || points.length === 0) return [];
+  const n = points.length;
+  if (n <= maxTicks) return points.map((p) => p.label);
+
+  const step = Math.ceil((n - 1) / (maxTicks - 1));
+  const selected = [];
+  for (let i = 0; i < n - 1; i += step) {
+    selected.push(points[i].label);
+  }
+  const lastLabel = points[n - 1].label;
+  if (selected[selected.length - 1] !== lastLabel) {
+    selected.push(lastLabel);
+  }
+  return selected;
+};
+
 export default function BurndownChart({ data = [], message = '' }) {
   if (!data || data.length === 0) {
     return (
@@ -12,6 +29,8 @@ export default function BurndownChart({ data = [], message = '' }) {
     );
   }
 
+  const xTicks = getEvenlySpacedTicks(data);
+
   return (
     <div className="w-full h-[420px]">
       <ResponsiveContainer width="100%" height="100%">
@@ -22,6 +41,9 @@ export default function BurndownChart({ data = [], message = '' }) {
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e0e0e0" />
           <XAxis
             dataKey="label"
+            ticks={xTicks}
+            interval={0}
+            padding={{ left: 12, right: 12 }}
             tick={{ fontSize: 11, fill: '#666' }}
             label={{
               value: 'Ngày',

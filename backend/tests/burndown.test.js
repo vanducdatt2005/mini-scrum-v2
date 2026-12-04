@@ -181,6 +181,29 @@ test('SCRUM-78: Unit tests cho hàm thuần computeBurndown', async (t) => {
     assert.equal(result.points[0].ideal, 8);
     assert.equal(result.points[0].actual, 5);
   });
+
+  await t.test('8. startDate 2026-12-03T17:00:00Z => ngày 1 là 04/12; today = 04/12 => chỉ có 1 điểm actual = W; sprint ACTIVE không có điểm actual ở ngày sau today', () => {
+    const result = computeBurndown({
+      sprint: {
+        startDate: '2026-12-03T17:00:00Z',
+        endDate: '2026-12-07T17:00:00Z',
+        status: 'ACTIVE'
+      },
+      tasks: [{ id: 't1', estimateHours: 40 }],
+      workLogs: [],
+      now: '2026-12-04T13:00:00+07:00'
+    });
+
+    assert.equal(result.points[0].date, '2026-12-04');
+    assert.equal(result.points[0].label, '04/12');
+    assert.equal(result.points[0].actual, 40);
+    assert.deepEqual(
+      result.points.slice(1).map((p) => p.actual),
+      result.points.slice(1).map(() => null)
+    );
+    const nonNullActuals = result.points.filter((p) => p.actual !== null);
+    assert.equal(nonNullActuals.length, 1);
+  });
 });
 
 test('SCRUM-78: Integration test API GET /api/analytics/:projectId/sprint/:sprintId/burndown', async (t) => {

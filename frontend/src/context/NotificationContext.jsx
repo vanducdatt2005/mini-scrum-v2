@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getSocket, setSocketUser } from '../hooks/useSocket';
 import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead, getAvatarUrl } from '../services/api';
+import { checkDailyReminders } from '../services/standupService';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
@@ -38,7 +39,6 @@ export const NotificationProvider = ({ children }) => {
     };
 
     fetchNotifs();
-    return () => { isMounted = false; };
   }, [currentUser?.id]);
 
   // Đánh dấu 1 thông báo là đã đọc (PATCH /api/notifications/:id/read)
@@ -80,6 +80,88 @@ export const NotificationProvider = ({ children }) => {
       setUnreadCount(prevCount);
     }
   }, [notifications, unreadCount]);
+
+  /**
+   * Hiển thị toast nhắc nhẹ Daily Stand-up (dùng chung cho API check & WebSocket event)
+   */
+  const showDailyReminderToast = useCallback((notif) => {
+    if (!notif) return;
+    const link = notif.link || (notif.projectId ? `/projects/${notif.projectId}/standup` : null);
+    toast.custom(
+      (t) => (
+        <div
+          onClick={() => {
+            toast.dismiss(t.id);
+            if (notif.id) markAsRead(notif.id);
+            if (link) navigate(link);
+          }}
+          className={`${
+            t.visible ? 'animate-enter' : 'animate-leave'
+          } max-w-md w-full bg-white dark:bg-slate-900 shadow-2xl rounded-2xl pointer-events-auto flex ring-1 ring-black/5 dark:ring-white/10 p-4 cursor-pointer hover:scale-[1.02] transition-all border border-sky-400/40`}
+        >
+          <div className="flex items-start gap-3 w-full">
+            <div className="w-10 h-10 rounded-full bg-sky-100 dark:bg-sky-950/60 flex items-center justify-center shrink-0 ring-2 ring-sky-400/40">
+              <span className="material-symbols-outlined text-sky-600 dark:text-sky-400 text-xl">notifications_active</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-sky-700 dark:text-sky-400 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-xs">schedule</span>
+                  Nhắc nhẹ Daily Stand-up
+                </span>
+                <span className="text-[10px] text-slate-400">Trong giờ Sprint</span>
+              </div>
+              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-1 line-clamp-2 leading-relaxed">
+                {notif.content || notif.message}
+              </p>
+            </div>
+          </div>
+        </div>
+      ),
+      {
+        id: `daily-reminder-${notif.id}`,
+        duration: 6000,
+        position: 'top-right'
+      }
+    );
+  }, [markAsRead, navigate]);
+
+  // US47: Kiểm tra nhắc nhẹ Daily khi user mở app và định kỳ mỗi 60s
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let isMounted = true;
+
+    const runDailyReminderCheck = () => {
+      checkDailyReminders()
+        .then((res) => {
+          if (isMounted && res?.createdCount > 0 && Array.isArray(res.notifications)) {
+            showDailyReminderToast(res.notifications[0]);
+            getNotifications()
+              .then((notifRes) => {
+                if (!isMounted) return;
+                const data = notifRes.data;
+                const list = Array.isArray(data) ? data : (data?.notifications || []);
+                const count = typeof data?.unread_count === 'number'
+                  ? data.unread_count
+                  : (typeof data?.unreadCount === 'number'
+                    ? data.unreadCount
+                    : list.filter(n => !n.isRead && !n.is_read).length);
+                setNotifications(list);
+                setUnreadCount(count);
+              })
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    };
+
+    runDailyReminderCheck();
+    const reminderInterval = setInterval(runDailyReminderCheck, 60 * 1000);
+    return () => {
+      isMounted = false;
+      clearInterval(reminderInterval);
+    };
+  }, [currentUser?.id, showDailyReminderToast]);
 
   // Real-time WebSocket Gateway listener (AC1, AC4)
   useEffect(() => {
@@ -271,6 +353,45 @@ export const NotificationProvider = ({ children }) => {
       );
     };
 
+    // Xử lý sự kiện DAILY_REMINDER: Nhắc nhẹ nếu đến giờ Daily (+/- 15') mà chưa gửi (US47)
+    const handleDailyReminderNotification = (data) => {
+      if (!data) return;
+      const currentUserId = currentUser?.id;
+      const recipientId = data.recipient_id || data.recipientId || data.userId;
+
+      if (!currentUserId || !recipientId || String(recipientId) !== String(currentUserId)) {
+        return;
+      }
+
+      const normalizedNotif = {
+        ...data,
+        id: data.id,
+        isRead: false,
+        is_read: false,
+        recipientId,
+        projectId: data.project_id || data.projectId,
+        projectName: data.project_name || data.projectName || data.project?.name || 'Dự án',
+        type: 'DAILY_REMINDER',
+        taskTitle: data.taskTitle || 'Nhắc nhẹ Daily Stand-up',
+        content: data.content || data.message || 'Đến giờ Daily Stand-up rồi! Bạn nhớ gửi báo cáo hôm nay nhé.',
+        createdAt: data.created_at || data.createdAt || new Date().toISOString(),
+        link: data.link || `/projects/${data.project_id || data.projectId}/standup`
+      };
+
+      let isNew = false;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === normalizedNotif.id)) return prev;
+        isNew = true;
+        return [normalizedNotif, ...prev];
+      });
+
+      if (isNew) {
+        setUnreadCount((prev) => prev + 1);
+      }
+
+      showDailyReminderToast(normalizedNotif);
+    };
+
     // Xử lý thông báo hệ thống thông thường (KICKED, Lời mời...)
     const handleGeneralNotification = (data) => {
       if (!data) return;
@@ -280,8 +401,8 @@ export const NotificationProvider = ({ children }) => {
       if (!currentUserId || !recipientId || String(recipientId) !== String(currentUserId)) {
         return;
       }
-      // Không xử lý TASK_ASSIGNED hoặc COMMENT_MENTIONED tại đây vì đã có listener riêng
-      if (data.type === 'TASK_ASSIGNED' || data.type === 'COMMENT_MENTIONED') return;
+      // Không xử lý TASK_ASSIGNED, COMMENT_MENTIONED hoặc DAILY_REMINDER tại đây vì đã có listener riêng
+      if (data.type === 'TASK_ASSIGNED' || data.type === 'COMMENT_MENTIONED' || data.type === 'DAILY_REMINDER') return;
 
       setNotifications(prev => {
         if (prev.some(n => n.id === data.id)) return prev;
@@ -295,6 +416,7 @@ export const NotificationProvider = ({ children }) => {
     // ĐĂNG KÝ SỰ KIỆN: Chỉ NOTIFICATION_ASSIGNED mới kích hoạt popup Giao Task
     s.on('NOTIFICATION_ASSIGNED', handleAssignedNotification);
     s.on('COMMENT_MENTIONED', handleCommentMentionedNotification);
+    s.on('DAILY_REMINDER', handleDailyReminderNotification);
     s.on('notification:new', handleGeneralNotification);
 
     return () => {
@@ -302,6 +424,7 @@ export const NotificationProvider = ({ children }) => {
       s.emit('leaveUser', currentUser.id);
       s.off('NOTIFICATION_ASSIGNED', handleAssignedNotification);
       s.off('COMMENT_MENTIONED', handleCommentMentionedNotification);
+      s.off('DAILY_REMINDER', handleDailyReminderNotification);
       s.off('notification:new', handleGeneralNotification);
     };
   }, [currentUser?.id, markAsRead, navigate]);

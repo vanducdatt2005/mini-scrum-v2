@@ -55,9 +55,11 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
     const taskId = notif.task_id || notif.taskId || notif.task?.id;
     let targetLink = notif.link;
 
-    if (projectId && taskId) {
+    if (notif.type === 'DAILY_REMINDER' && projectId) {
+      targetLink = notif.link || `/projects/${projectId}/standup`;
+    } else if (projectId && taskId) {
       targetLink = `/projects/${projectId}/tasks/${taskId}`;
-    } else if (projectId) {
+    } else if (projectId && !targetLink) {
       targetLink = `/projects/${projectId}/board`;
     }
 
@@ -183,7 +185,11 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
 
                     {/* Avatar người giao hoặc Icon tương ứng */}
                     <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700 ml-1">
-                      {avatarUrl ? (
+                      {notif.type === 'DAILY_REMINDER' ? (
+                        <div className="w-full h-full bg-sky-500/15 text-sky-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">notifications_active</span>
+                        </div>
+                      ) : avatarUrl ? (
                         <img src={avatarUrl} alt={senderName} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm">
@@ -200,13 +206,17 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                             ? 'text-primary' 
                             : notif.type === 'COMMENT_MENTIONED'
                               ? 'text-amber-600 dark:text-amber-400'
-                              : 'text-slate-600 dark:text-slate-400'
+                              : notif.type === 'DAILY_REMINDER'
+                                ? 'text-sky-600 dark:text-sky-400'
+                                : 'text-slate-600 dark:text-slate-400'
                         }`}>
                           {notif.type === 'TASK_ASSIGNED' 
                             ? 'Giao việc mới' 
                             : notif.type === 'COMMENT_MENTIONED'
                               ? 'Nhắc tên trong bình luận'
-                              : 'Thông báo'}
+                              : notif.type === 'DAILY_REMINDER'
+                                ? 'Nhắc nhẹ Daily'
+                                : 'Thông báo'}
                         </span>
                         {/* Thời gian tương đối (ví dụ: "2 phút trước") */}
                         <span className="text-[10px] text-slate-400 shrink-0 font-medium">

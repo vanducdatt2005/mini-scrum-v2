@@ -19,7 +19,9 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const retroRoutes = require('./routes/retroRoutes');
 const pokerLeaderboardRoutes = require('./routes/pokerLeaderboardRoutes');
+const dailyReminderRoutes = require('./routes/dailyReminderRoutes');
 const { persistPokerRoundVotes } = require('./services/pokerLeaderboardService');
+const { parseReminderTime, checkAndSendDailyReminders } = require('./services/dailyReminderService');
 const { getUserDailyStreak } = require('./services/streakService');
 const { calculateSprintVelocity } = require('./services/velocityService');
 const { recordActivity, diffAndRecord, logActivity } = require('./services/activityService');
@@ -75,6 +77,7 @@ app.use('/api', notificationRoutes);
 app.use('/api', activityRoutes);
 app.use('/api', retroRoutes);
 app.use('/api', pokerLeaderboardRoutes);
+app.use('/api', dailyReminderRoutes);
 
 
 // Middleware auth (dùng cho tất cả route cần quyền)
@@ -347,10 +350,10 @@ app.get("/api/project/:id", async (req, res) => {
   }
 });
 
-// CẬP NHẬT PROJECT & SETTINGS (US-036 + Anonymous Mood Settings)
+// CẬP NHẬT PROJECT & SETTINGS (US-036 + Anonymous Mood + Daily Reminder Settings)
 app.patch("/api/project/:id", authMiddleware, async (req, res) => {
   const { id } = req.params;
-  const { name, description, goal, isMoodAnonymous } = req.body;
+  const { name, description, goal, isMoodAnonymous, dailyReminderTime, dailyReminderEnabled } = req.body;
   const userId = req.user.userId;
 
   try {
@@ -376,10 +379,33 @@ app.patch("/api/project/:id", authMiddleware, async (req, res) => {
       updateData.isMoodAnonymous = isMoodAnonymous;
     }
 
+    if (dailyReminderTime !== undefined) {
+      if (dailyReminderTime === null || String(dailyReminderTime).trim() === "") {
+        updateData.dailyReminderTime = null;
+      } else {
+        const parsedTime = parseReminderTime(dailyReminderTime);
+        if (!parsedTime) {
+          return res.status(400).json({ error: "Giờ Daily không hợp lệ. Vui lòng nhập theo định dạng HH:mm (vd: 09:00)" });
+        }
+        updateData.dailyReminderTime = parsedTime.normalized;
+      }
+    }
+
+    if (typeof dailyReminderEnabled === "boolean") {
+      updateData.dailyReminderEnabled = dailyReminderEnabled;
+    }
+
     const updatedProject = await prisma.project.update({
       where: { id },
       data: updateData,
     });
+
+    // Kiểm tra gửi nhắc nhẹ ngay nếu cấu hình giờ Daily mới rơi vào khung +/- 15' hiện tại
+    if (dailyReminderTime !== undefined || dailyReminderEnabled !== undefined) {
+      checkAndSendDailyReminders({ prisma, io: getIO(), targetProjectId: id }).catch((e) =>
+        console.warn('[DailyReminder] Lỗi kiểm tra ngay sau khi cập nhật dự án:', e.message)
+      );
+    }
 
     res.json({ message: "Cập nhật dự án thành công", project: updatedProject });
   } catch (err) {
@@ -396,7 +422,13 @@ app.get("/api/projects/:projectId/settings", authMiddleware, async (req, res) =>
   try {
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { id: true, name: true, isMoodAnonymous: true },
+      select: {
+        id: true,
+        name: true,
+        isMoodAnonymous: true,
+        dailyReminderTime: true,
+        dailyReminderEnabled: true,
+      },
     });
 
     if (!project) {
@@ -415,6 +447,8 @@ app.get("/api/projects/:projectId/settings", authMiddleware, async (req, res) =>
       projectId: project.id,
       name: project.name,
       isMoodAnonymous: Boolean(project.isMoodAnonymous),
+      dailyReminderTime: project.dailyReminderTime || null,
+      dailyReminderEnabled: Boolean(project.dailyReminderEnabled),
     });
   } catch (err) {
     console.error("Get project settings error:", err);
@@ -422,7 +456,7 @@ app.get("/api/projects/:projectId/settings", authMiddleware, async (req, res) =>
   }
 });
 
-// API Cập nhật Project Settings (DoD - Anonymous Mood Toggle cho SM / PO / Admin)
+// API Cập nhật Project Settings (Anonymous Mood + Daily Reminder Settings cho SM / PO / Admin)
 app.patch("/api/projects/:projectId/settings", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
   const userId = req.user.userId;
@@ -430,7 +464,13 @@ app.patch("/api/projects/:projectId/settings", authMiddleware, async (req, res) 
   try {
     const project = await prisma.project.findUnique({
       where: { id: projectId },
-      select: { id: true, name: true, isMoodAnonymous: true },
+      select: {
+        id: true,
+        name: true,
+        isMoodAnonymous: true,
+        dailyReminderTime: true,
+        dailyReminderEnabled: true,
+      },
     });
 
     if (!project) {
@@ -452,23 +492,74 @@ app.patch("/api/projects/:projectId/settings", authMiddleware, async (req, res) 
       });
     }
 
+    const updateData = {};
+
     const rawToggle = req.body.isMoodAnonymous !== undefined ? req.body.isMoodAnonymous : req.body.is_mood_anonymous;
-    if (typeof rawToggle !== "boolean") {
+    if (rawToggle !== undefined) {
+      if (typeof rawToggle !== "boolean") {
+        return res.status(400).json({
+          error: "Trường isMoodAnonymous phải là kiểu boolean (true / false)",
+        });
+      }
+      updateData.isMoodAnonymous = rawToggle;
+    }
+
+    const rawReminderTime = req.body.dailyReminderTime !== undefined ? req.body.dailyReminderTime : req.body.daily_reminder_time;
+    if (rawReminderTime !== undefined) {
+      if (rawReminderTime === null || String(rawReminderTime).trim() === "") {
+        updateData.dailyReminderTime = null;
+      } else {
+        const parsedTime = parseReminderTime(rawReminderTime);
+        if (!parsedTime) {
+          return res.status(400).json({
+            error: "Giờ nhắc Daily không hợp lệ. Vui lòng nhập định dạng HH:mm (ví dụ: 09:00)",
+          });
+        }
+        updateData.dailyReminderTime = parsedTime.normalized;
+      }
+    }
+
+    const rawReminderEnabled = req.body.dailyReminderEnabled !== undefined ? req.body.dailyReminderEnabled : req.body.daily_reminder_enabled;
+    if (rawReminderEnabled !== undefined) {
+      if (typeof rawReminderEnabled !== "boolean") {
+        return res.status(400).json({
+          error: "Trường dailyReminderEnabled phải là kiểu boolean (true / false)",
+        });
+      }
+      updateData.dailyReminderEnabled = rawReminderEnabled;
+    }
+
+    if (Object.keys(updateData).length === 0) {
       return res.status(400).json({
-        error: "Trường isMoodAnonymous phải là kiểu boolean (true / false)",
+        error: "Vui lòng cung cấp ít nhất một cấu hình hợp lệ để cập nhật",
       });
     }
 
     const updated = await prisma.project.update({
       where: { id: projectId },
-      data: { isMoodAnonymous: rawToggle },
-      select: { id: true, name: true, isMoodAnonymous: true },
+      data: updateData,
+      select: {
+        id: true,
+        name: true,
+        isMoodAnonymous: true,
+        dailyReminderTime: true,
+        dailyReminderEnabled: true,
+      },
     });
+
+    // Kiểm tra gửi nhắc nhẹ ngay nếu giờ Daily mới nằm trong khung +/- 15' hiện tại
+    if (rawReminderTime !== undefined || rawReminderEnabled !== undefined) {
+      checkAndSendDailyReminders({ prisma, io: getIO(), targetProjectId: projectId }).catch((e) =>
+        console.warn('[DailyReminder] Lỗi kiểm tra ngay sau khi cập nhật settings:', e.message)
+      );
+    }
 
     res.json({
       message: "Cập nhật cấu hình dự án thành công",
       projectId: updated.id,
       isMoodAnonymous: updated.isMoodAnonymous,
+      dailyReminderTime: updated.dailyReminderTime,
+      dailyReminderEnabled: updated.dailyReminderEnabled,
       project: updated,
     });
   } catch (err) {
@@ -2792,10 +2883,25 @@ app.patch("/api/notifications/:id/read", authMiddleware, async (req, res) => {
 // Lắng nghe cổng
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
-initSocket(server, prisma);
+const io = initSocket(server, prisma);
+
+// US47: Scheduler kiểm tra nhắc nhẹ Daily Stand-up mỗi 60 giây (trong giờ Sprint +/- 15')
+const dailyReminderTimer = setInterval(() => {
+  checkAndSendDailyReminders({ prisma, io }).catch((err) => {
+    console.warn('[DailyReminder] Lỗi chạy lịch nhắc nhẹ:', err.message);
+  });
+}, 60 * 1000);
+if (typeof dailyReminderTimer.unref === 'function') {
+  dailyReminderTimer.unref();
+}
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`✅ Server chạy tại http://localhost:${PORT}`);
   console.log(`✅ Server mạng tại http://0.0.0.0:${PORT}`);
   console.log(`🔌 Socket.io đã sẵn sàng`);
+  // Kiểm tra nhắc nhẹ lần đầu ngay sau khi server khởi động
+  checkAndSendDailyReminders({ prisma, io }).catch((err) => {
+    console.warn('[DailyReminder] Lỗi kiểm tra khởi động:', err.message);
+  });
 });
 module.exports = { app, server, prisma };

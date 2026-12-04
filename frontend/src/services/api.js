@@ -57,6 +57,8 @@ export const updateTask = (id, data) => api.patch(`/tasks/${id}`, data);
 export const assignTaskByEmail = (id, email, version) => api.patch(`/tasks/${id}/assign`, { email, version });
 export const deleteTask = (id) => api.delete(`/tasks/${id}`);
 export const getStoryTasks = (storyId) => api.get(`/userstory/${storyId}/tasks`);
+export const getTaskWorkLogs = (taskId) => api.get(`/tasks/${taskId}/worklogs`);
+export const createTaskWorkLog = (taskId, data) => api.post(`/tasks/${taskId}/worklogs`, data);
 
 // COMMENTS & MENTIONS
 export const getStoryComments = (storyId, params) => api.get(`/userstory/${storyId}/comments`, { params: { t: Date.now(), ...params } });

@@ -799,6 +799,50 @@ const checkPOorSM = async (userId, projectId) => {
   return member && (member.role === "PO" || member.role === "SM");
 };
 
+const MAX_HOURS_PER_LOG = 24;
+
+const getTaskTotalHours = async (taskId) => {
+  const agg = await prisma.workLog.aggregate({
+    where: { taskId },
+    _sum: { hours: true },
+  });
+  return Number((agg._sum.hours || 0).toFixed(2));
+};
+
+const attachTotalHoursToTasks = async (tasks) => {
+  if (!Array.isArray(tasks) || tasks.length === 0) return tasks;
+  const taskIds = tasks.map((t) => t.id).filter(Boolean);
+  if (taskIds.length === 0) return tasks;
+
+  const grouped = await prisma.workLog.groupBy({
+    by: ["taskId"],
+    where: { taskId: { in: taskIds } },
+    _sum: { hours: true },
+  });
+  const sumMap = new Map(
+    grouped.map((g) => [g.taskId, Number((g._sum.hours || 0).toFixed(2))])
+  );
+
+  return tasks.map((t) => ({
+    ...t,
+    totalHours: sumMap.get(t.id) ?? 0,
+  }));
+};
+
+const attachTotalHoursToStories = async (stories) => {
+  if (!Array.isArray(stories) || stories.length === 0) return stories;
+  const allTasks = stories.flatMap((s) => (Array.isArray(s.tasks) ? s.tasks : []));
+  if (allTasks.length === 0) return stories;
+
+  const tasksWithHours = await attachTotalHoursToTasks(allTasks);
+  const taskMap = new Map(tasksWithHours.map((t) => [t.id, t]));
+
+  return stories.map((s) => ({
+    ...s,
+    tasks: Array.isArray(s.tasks) ? s.tasks.map((t) => taskMap.get(t.id) || t) : s.tasks,
+  }));
+};
+
 // TẠO USER STORY - Đã hỗ trợ tags
 app.post("/api/userstory", authMiddleware, async (req, res) => {
   const { title, description, projectId, priority = "MEDIUM", status = "BACKLOG", assigneeId, storyPoints, tags = [] } = req.body;
@@ -1109,7 +1153,8 @@ app.get("/api/project/:projectId/userstories", async (req, res) => {
     });
     // Tránh browser cache để loadData() luôn lấy dữ liệu mới nhất
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    res.json(stories);
+    const storiesWithHours = await attachTotalHoursToStories(stories);
+    res.json(storiesWithHours);
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi lấy danh sách User Stories" });
   }
@@ -1162,12 +1207,13 @@ app.get("/api/project/:projectId/board-state", authMiddleware, async (req, res) 
     });
 
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    const storiesWithHours = await attachTotalHoursToStories(stories);
     res.json({
       status: "ok",
       serverTimestamp: Date.now(),
       projectId,
       activeSprint,
-      stories
+      stories: storiesWithHours
     });
   } catch (err) {
     console.error("Lỗi khi lấy board state:", err);
@@ -1195,7 +1241,13 @@ app.get("/api/project/:projectId/sprints", authMiddleware, async (req, res) => {
         }
       }
     });
-    res.json(sprints);
+    const sprintsWithHours = await Promise.all(
+      sprints.map(async (sp) => ({
+        ...sp,
+        stories: await attachTotalHoursToStories(sp.stories),
+      }))
+    );
+    res.json(sprintsWithHours);
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi lấy danh sách Sprint" });
   }
@@ -1245,7 +1297,8 @@ app.get("/api/sprint/:id", authMiddleware, async (req, res) => {
       }
     });
     if (!sprint) return res.status(404).json({ error: "Không tìm thấy Sprint" });
-    res.json(sprint);
+    const storiesWithHours = await attachTotalHoursToStories(sprint.stories);
+    res.json({ ...sprint, stories: storiesWithHours });
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi lấy chi tiết Sprint" });
   }
@@ -2326,7 +2379,7 @@ app.post(["/api/poker-room/:id/finalize", "/api/poker-room/:id/save-estimate"], 
 // US-020: TẠO TASK CHO USER STORY
 app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
   const { storyId } = req.params;
-  const { title, description, assigneeId, dueDate } = req.body;
+  const { title, description, assigneeId, dueDate, estimateHours } = req.body;
   try {
     const story = await prisma.userStory.findUnique({
       where: { id: storyId },
@@ -2342,6 +2395,14 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
       }
     }
 
+    let parsedEstimate = null;
+    if (estimateHours !== undefined && estimateHours !== null && estimateHours !== '') {
+      parsedEstimate = typeof estimateHours === 'boolean' ? NaN : Number(estimateHours);
+      if (!Number.isFinite(parsedEstimate) || parsedEstimate < 0 || parsedEstimate > 999) {
+        return res.status(400).json({ error: "Giờ ước lượng phải là số từ 0 đến 999" });
+      }
+    }
+
     const task = await prisma.task.create({
       data: {
         title,
@@ -2350,6 +2411,7 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
         status: "TODO",
         assigneeId: assigneeId || null,
         dueDate: dueDate ? new Date(dueDate) : null,
+        estimateHours: parsedEstimate,
       },
       include: {
         assignee: { select: { id: true, fullName: true, email: true, avatar: true } }
@@ -2386,7 +2448,7 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
       meta: { status: task.status }
     }).catch(e => console.error(e));
 
-    res.status(201).json(task);
+    res.status(201).json({ ...task, totalHours: 0 });
   } catch (err) {
     res.status(400).json({ error: "Lỗi khi tạo Task: " + err.message });
   }
@@ -2395,7 +2457,7 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
 // US-021: CẬP NHẬT TASK (Status hoặc Details) - Optimistic Locking (US-64)
 app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
   const { id } = req.params;
-  const { title, description, status, assigneeId, storyId, dueDate, version } = req.body;
+  const { title, description, status, assigneeId, storyId, dueDate, estimateHours, version } = req.body;
 
   if (version === undefined || version === null) {
     return res.status(400).json({ error: "Thiếu trường version để xác thực Optimistic Locking" });
@@ -2444,6 +2506,17 @@ app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
     if (assigneeId !== undefined) updateData.assigneeId = assigneeId;
     if (storyId !== undefined) updateData.storyId = storyId;
     if (dueDate !== undefined) updateData.dueDate = dueDate ? new Date(dueDate) : null;
+    if (estimateHours !== undefined) {
+      if (estimateHours === null || estimateHours === '') {
+        updateData.estimateHours = null;
+      } else {
+        const parsedEstimate = typeof estimateHours === 'boolean' ? NaN : Number(estimateHours);
+        if (!Number.isFinite(parsedEstimate) || parsedEstimate < 0 || parsedEstimate > 999) {
+          return res.status(400).json({ error: "Giờ ước lượng phải là số từ 0 đến 999" });
+        }
+        updateData.estimateHours = parsedEstimate;
+      }
+    }
 
     const result = await prisma.task.updateMany({
       where: { id, version: versionInt },
@@ -2550,8 +2623,11 @@ app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
       console.error("Socket emit error:", socketErr);
     }
 
+    const totalHours = await getTaskTotalHours(id);
+
     res.json({
       ...updatedTask,
+      totalHours,
       updated_at: updatedTask.updatedAt
     });
   } catch (err) {
@@ -2648,7 +2724,8 @@ app.patch("/api/tasks/:id/assign", authMiddleware, async (req, res) => {
       }).catch(e => console.error(e));
     }
 
-    res.json({ message: "Gán thành viên thành công", task: updated });
+    const totalHours = await getTaskTotalHours(id);
+    res.json({ message: "Gán thành viên thành công", task: { ...updated, totalHours } });
   } catch (err) {
     res.status(500).json({ error: "Lỗi gán Task" });
   }
@@ -2688,9 +2765,115 @@ app.get("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
       include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } },
       orderBy: { createdAt: "asc" }
     });
-    res.json(tasks);
+    const tasksWithHours = await attachTotalHoursToTasks(tasks);
+    res.json(tasksWithHours);
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi lấy danh sách Task" });
+  }
+});
+
+// SCRUM-76: LOG WORK CHO TASK (KHÔNG tăng Task.version)
+app.post("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
+  const { taskId } = req.params;
+  const { hours, note } = req.body || {};
+
+  try {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      include: { userStory: { select: { projectId: true } } }
+    });
+    if (!task) {
+      return res.status(404).json({ error: "Không tìm thấy Task" });
+    }
+
+    const projectId = task.userStory?.projectId;
+    const member = await prisma.projectMember.findUnique({
+      where: { userId_projectId: { userId: req.user.userId, projectId } }
+    });
+    if (!member) {
+      return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
+    }
+
+    const isAssignee = task.assigneeId && String(task.assigneeId) === String(req.user.userId);
+    const isPOorSM = member.role === "PO" || member.role === "SM";
+    if (!isAssignee && !isPOorSM) {
+      return res.status(403).json({ error: "Chỉ người được gán Task, PO hoặc SM mới có quyền log work" });
+    }
+
+    if (hours === undefined || hours === null || hours === "" || typeof hours === "boolean") {
+      return res.status(400).json({ error: "Số giờ không hợp lệ: phải là một số" });
+    }
+    const parsedHours = Number(hours);
+    if (!Number.isFinite(parsedHours)) {
+      return res.status(400).json({ error: "Số giờ không hợp lệ: phải là số hữu hạn" });
+    }
+    if (parsedHours <= 0) {
+      return res.status(400).json({ error: "Số giờ phải lớn hơn 0 (không được ≤ 0)" });
+    }
+    if (parsedHours > MAX_HOURS_PER_LOG) {
+      return res.status(400).json({ error: `Số giờ vượt giới hạn tối đa ${MAX_HOURS_PER_LOG} giờ mỗi lần log` });
+    }
+
+    if (note !== undefined && note !== null && String(note).length > 200) {
+      return res.status(400).json({ error: "Ghi chú không được vượt quá 200 ký tự" });
+    }
+
+    const cleanNote = note !== undefined && note !== null ? (String(note).trim() || null) : null;
+
+    const worklog = await prisma.workLog.create({
+      data: {
+        taskId,
+        userId: req.user.userId,
+        hours: parsedHours,
+        note: cleanNote,
+        loggedAt: new Date()
+      },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, avatar: true } }
+      }
+    });
+
+    const totalHours = await getTaskTotalHours(taskId);
+    res.status(201).json({ worklog, totalHours });
+  } catch (err) {
+    console.error("Lỗi khi log work:", err);
+    res.status(500).json({ error: "Lỗi máy chủ khi log work" });
+  }
+});
+
+// SCRUM-76: LẤY DANH SÁCH WORKLOG CỦA TASK
+app.get("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
+  const { taskId } = req.params;
+  try {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      include: { userStory: { select: { projectId: true } } }
+    });
+    if (!task) {
+      return res.status(404).json({ error: "Không tìm thấy Task" });
+    }
+
+    const projectId = task.userStory?.projectId;
+    const member = await prisma.projectMember.findUnique({
+      where: { userId_projectId: { userId: req.user.userId, projectId } }
+    });
+    if (!member) {
+      return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
+    }
+
+    const worklogs = await prisma.workLog.findMany({
+      where: { taskId },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, avatar: true } }
+      },
+      orderBy: { loggedAt: "desc" }
+    });
+
+    const totalHours = await getTaskTotalHours(taskId);
+    res.json({ worklogs, totalHours });
+  } catch (err) {
+    console.error("Lỗi khi lấy danh sách worklog:", err);
+    res.status(500).json({ error: "Lỗi máy chủ khi lấy danh sách worklog" });
   }
 });
 

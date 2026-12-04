@@ -9,7 +9,10 @@ export default function EditProject() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ name: '', description: '', goal: '' });
   const [isMoodAnonymous, setIsMoodAnonymous] = useState(false);
+  const [dailyReminderTime, setDailyReminderTime] = useState('09:00');
+  const [dailyReminderEnabled, setDailyReminderEnabled] = useState(true);
   const [savingToggle, setSavingToggle] = useState(false);
+  const [savingReminder, setSavingReminder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
 
@@ -23,6 +26,8 @@ export default function EditProject() {
           goal: res.data.goal || '' 
         });
         setIsMoodAnonymous(Boolean(res.data.isMoodAnonymous));
+        setDailyReminderTime(res.data.dailyReminderTime || '');
+        setDailyReminderEnabled(res.data.dailyReminderEnabled !== false);
       } catch (err) {
         toast.error(err.response?.data?.error || 'Không thể tải thông tin dự án.');
       } finally {
@@ -53,11 +58,35 @@ export default function EditProject() {
     }
   };
 
+  const handleSaveReminderSettings = async (nextTime = dailyReminderTime, nextEnabled = dailyReminderEnabled) => {
+    setSavingReminder(true);
+    try {
+      await updateProjectSettings(id, {
+        dailyReminderTime: nextTime ? nextTime : null,
+        dailyReminderEnabled: Boolean(nextEnabled)
+      });
+      toast.success(
+        nextEnabled && nextTime
+          ? `Đã lưu giờ nhắc Daily: ${nextTime} (±15 phút trong Sprint Active)`
+          : 'Đã cập nhật cấu hình nhắc nhẹ Daily.'
+      );
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Không thể lưu cấu hình giờ nhắc Daily.');
+    } finally {
+      setSavingReminder(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitLoading(true);
     try {
-      await api.patch(`/project/${id}`, { ...formData, isMoodAnonymous });
+      await api.patch(`/project/${id}`, {
+        ...formData,
+        isMoodAnonymous,
+        dailyReminderTime: dailyReminderTime ? dailyReminderTime : null,
+        dailyReminderEnabled
+      });
       toast.success('Cập nhật dự án thành công!');
       setTimeout(() => navigate(`/dashboard`), 1000);
     } catch (err) {
@@ -190,6 +219,96 @@ export default function EditProject() {
                     }`}
                   />
                 </button>
+              </div>
+
+              {/* US47: Cấu hình giờ nhắc nhẹ Daily Stand-up (Trong giờ Sprint Active +/- 15') */}
+              <div className="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/15 space-y-4">
+                <div className="flex items-start sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                      dailyReminderEnabled && dailyReminderTime ? 'bg-sky-500/15 text-sky-600' : 'bg-surface-container-highest text-on-surface-variant'
+                    }`}>
+                      <span className="material-symbols-outlined text-xl">notifications_active</span>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-black text-on-surface">
+                          Nhắc nhẹ Daily Stand-up (Trong giờ Sprint)
+                        </h3>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                          dailyReminderEnabled && dailyReminderTime
+                            ? 'bg-sky-500/15 text-sky-700'
+                            : 'bg-surface-container-highest text-on-surface-variant'
+                        }`}>
+                          {dailyReminderEnabled && dailyReminderTime ? `Bật • ${dailyReminderTime}` : 'Đang tắt'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-on-surface-variant/80 font-medium mt-1 leading-relaxed">
+                        Chỉ gửi tối đa 1 thông báo in-app mỗi ngày trong khung <strong>±15 phút</strong> quanh giờ Daily khi có Sprint đang Active. Đã gửi Daily hoặc ngoài giờ sẽ không nhắc.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={dailyReminderEnabled}
+                    disabled={savingReminder || submitLoading}
+                    onClick={() => {
+                      const next = !dailyReminderEnabled;
+                      setDailyReminderEnabled(next);
+                      handleSaveReminderSettings(dailyReminderTime, next);
+                    }}
+                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
+                      dailyReminderEnabled ? 'bg-sky-600' : 'bg-surface-container-highest'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        dailyReminderEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {dailyReminderEnabled && (
+                  <div className="pt-3 border-t border-outline-variant/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <label className="text-xs font-bold text-on-surface-variant">Giờ Daily:</label>
+                      <input
+                        type="time"
+                        value={dailyReminderTime}
+                        onChange={(e) => setDailyReminderTime(e.target.value)}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-outline-variant/25 text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {['08:30', '09:00', '09:30', '10:00', '14:00'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setDailyReminderTime(preset)}
+                            className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                              dailyReminderTime === preset
+                                ? 'bg-sky-600 text-white border-sky-600'
+                                : 'bg-white text-on-surface-variant border-outline-variant/20 hover:bg-sky-50'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingReminder || !dailyReminderTime}
+                      onClick={() => handleSaveReminderSettings(dailyReminderTime, dailyReminderEnabled)}
+                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-all disabled:opacity-50 shrink-0"
+                    >
+                      {savingReminder ? 'Đang lưu...' : 'Lưu giờ Daily'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="pt-6 flex flex-col sm:flex-row items-center gap-4">

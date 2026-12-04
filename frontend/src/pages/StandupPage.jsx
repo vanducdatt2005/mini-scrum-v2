@@ -14,9 +14,11 @@ import {
     getProjectStandups, 
     checkTodayStandup,
     getSprintBlockers,
-    getMyDailyStreak
+    getMyDailyStreak,
+    updateProjectSettings
 } from '../services/standupService';
 import api from '../services/api';
+import { toast } from 'react-hot-toast';
 
 export default function StandupPage() {
     const { projectId } = useParams();
@@ -35,6 +37,10 @@ export default function StandupPage() {
     const [filterMemberId, setFilterMemberId] = useState('ALL');
     const [filterDate, setFilterDate] = useState('');
     const [filterBlockedOnly, setFilterBlockedOnly] = useState(false);
+    // US47: Cấu hình nhanh giờ nhắc nhẹ Daily trên StandupPage (SM/PO)
+    const [editingReminderTime, setEditingReminderTime] = useState(false);
+    const [reminderTimeDraft, setReminderTimeDraft] = useState('09:00');
+    const [savingReminderTime, setSavingReminderTime] = useState(false);
     const { toggle } = useSidebar();
 
     useEffect(() => {
@@ -52,6 +58,7 @@ export default function StandupPage() {
             ]);
 
             setProject(projectRes.data);
+            setReminderTimeDraft(projectRes.data?.dailyReminderTime || '09:00');
             setMembers(membersRes.data || []);
             setUserRole(roleRes.data?.role || 'MEMBER');
 
@@ -168,26 +175,105 @@ export default function StandupPage() {
     }
 
     const activeSprint = sprints.find(s => s.status === 'ACTIVE');
+    const canManageReminder = userRole === 'SM' || userRole === 'PO';
+
+    const handleSaveQuickReminderTime = async () => {
+        setSavingReminderTime(true);
+        try {
+            const res = await updateProjectSettings(projectId, {
+                dailyReminderTime: reminderTimeDraft || null,
+                dailyReminderEnabled: Boolean(reminderTimeDraft)
+            });
+            setProject(prev => ({
+                ...prev,
+                dailyReminderTime: res.dailyReminderTime,
+                dailyReminderEnabled: res.dailyReminderEnabled
+            }));
+            setEditingReminderTime(false);
+            toast.success(
+                res.dailyReminderTime
+                    ? `Đã đặt giờ nhắc Daily: ${res.dailyReminderTime} (±15 phút trong Sprint Active)`
+                    : 'Đã tắt nhắc nhẹ Daily'
+            );
+        } catch (err) {
+            toast.error(err.response?.data?.error || 'Không thể lưu giờ nhắc Daily');
+        } finally {
+            setSavingReminderTime(false);
+        }
+    };
 
     return (
         <MainLayout projectId={projectId} activePage="Standup" header={
-            <div className="flex items-center gap-2 md:gap-4 px-4 md:px-8 pt-4 md:pt-6 mb-4 md:mb-8">
-                <button 
-                  onClick={toggle}
-                  className="p-2 -ml-2 text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors md:hidden"
-                >
-                  <span className="material-symbols-outlined">menu</span>
-                </button>
-                <div className="flex items-center gap-3">
-                    <h1 className="text-xl md:text-2xl font-bold text-on-surface">Daily Stand-up</h1>
-                    <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-[10px] font-black uppercase tracking-widest truncate max-w-[150px]">
-                        {project?.name}
-                    </span>
-                    {activeSprint && (
-                        <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded-full text-[10px] font-black uppercase tracking-widest">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            {activeSprint.name}
+            <div className="flex items-center justify-between flex-wrap gap-3 px-4 md:px-8 pt-4 md:pt-6 mb-4 md:mb-8">
+                <div className="flex items-center gap-2 md:gap-4">
+                    <button 
+                      onClick={toggle}
+                      className="p-2 -ml-2 text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors md:hidden"
+                    >
+                      <span className="material-symbols-outlined">menu</span>
+                    </button>
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <h1 className="text-xl md:text-2xl font-bold text-on-surface">Daily Stand-up</h1>
+                        <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-[10px] font-black uppercase tracking-widest truncate max-w-[150px]">
+                            {project?.name}
                         </span>
+                        {activeSprint && (
+                            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded-full text-[10px] font-black uppercase tracking-widest">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                {activeSprint.name}
+                            </span>
+                        )}
+                    </div>
+                </div>
+
+                {/* US47: Badge giờ nhắc nhẹ Daily trong giờ Sprint */}
+                <div className="flex items-center gap-2">
+                    {editingReminderTime && canManageReminder ? (
+                        <div className="flex items-center gap-1.5 bg-surface-container-lowest border border-sky-400/40 px-3 py-1.5 rounded-2xl shadow-sm">
+                            <span className="material-symbols-outlined text-sm text-sky-600">schedule</span>
+                            <input
+                                type="time"
+                                value={reminderTimeDraft}
+                                onChange={(e) => setReminderTimeDraft(e.target.value)}
+                                className="bg-transparent text-xs font-mono font-bold text-on-surface focus:outline-none"
+                            />
+                            <button
+                                type="button"
+                                disabled={savingReminderTime}
+                                onClick={handleSaveQuickReminderTime}
+                                className="px-2.5 py-1 rounded-xl bg-sky-600 text-white text-[11px] font-bold hover:bg-sky-700"
+                            >
+                                {savingReminderTime ? '...' : 'Lưu'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setEditingReminderTime(false)}
+                                className="p-1 text-on-surface-variant hover:text-on-surface"
+                            >
+                                <span className="material-symbols-outlined text-sm">close</span>
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => canManageReminder && setEditingReminderTime(true)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
+                                project?.dailyReminderEnabled && project?.dailyReminderTime
+                                    ? 'bg-sky-500/10 text-sky-800 border-sky-500/30'
+                                    : 'bg-surface-container text-on-surface-variant border-outline-variant/20'
+                            } ${canManageReminder ? 'hover:bg-sky-500/20 cursor-pointer' : 'cursor-default'}`}
+                            title={canManageReminder ? 'Nhấn để chỉnh giờ nhắc nhẹ Daily (±15 phút trong Sprint Active)' : 'Lịch nhắc nhẹ Daily của dự án'}
+                        >
+                            <span className="material-symbols-outlined text-sm text-sky-600">notifications_active</span>
+                            <span>
+                                {project?.dailyReminderEnabled && project?.dailyReminderTime
+                                    ? `Nhắc Daily: ${project.dailyReminderTime} (±15')`
+                                    : 'Chưa đặt giờ nhắc Daily'}
+                            </span>
+                            {canManageReminder && (
+                                <span className="material-symbols-outlined text-xs opacity-70">edit</span>
+                            )}
+                        </button>
                     )}
                 </div>
             </div>

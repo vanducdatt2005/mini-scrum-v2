@@ -127,6 +127,19 @@ export const updateProjectSettings = async (projectId, data) => {
     return response.data;
 };
 
+/**
+ * Kiểm tra & tạo nhắc nhẹ Daily in-app nếu đang trong khung +/- 15' giờ Daily (US47)
+ */
+export const checkDailyReminders = async () => {
+    const response = await api.post('/daily-reminders/check');
+    return response.data;
+};
+
+export const getDailyReminderStatus = async (projectId) => {
+    const response = await api.get(`/projects/${projectId}/daily-reminder/status`);
+    return response.data;
+};
+
 // ==========================================
 // TƯƠNG THÍCH VỚI DỰ ÁN (PROJECT-LEVEL FALLBACK)
 // ==========================================

@@ -24,6 +24,7 @@ const { persistPokerRoundVotes } = require('./services/pokerLeaderboardService')
 const { parseReminderTime, checkAndSendDailyReminders } = require('./services/dailyReminderService');
 const { getUserDailyStreak } = require('./services/streakService');
 const { calculateSprintVelocity } = require('./services/velocityService');
+const { computeBurndown } = require('./services/burndownService');
 const { recordActivity, diffAndRecord, logActivity } = require('./services/activityService');
 const { sendTaskAssignmentNotification } = require('./services/notificationService');
 
@@ -1382,6 +1383,7 @@ app.get("/api/project/:projectId/dashboard", async (req, res) => {
 app.get("/api/analytics/:projectId/sprint/:sprintId/burndown", authMiddleware, async (req, res) => {
   const { projectId, sprintId } = req.params;
   const requesterId = req.user.userId;
+  const mode = req.query.mode === 'points' ? 'points' : 'hours';
 
   try {
     // KIỂM TRA QUYỀN (CHỈ PO/SM)
@@ -1391,6 +1393,32 @@ app.get("/api/analytics/:projectId/sprint/:sprintId/burndown", authMiddleware, a
     if (!member || (member.role !== 'PO' && member.role !== 'SM')) {
       return res.status(403).json({ error: "Chỉ PO hoặc SM mới có quyền xem dữ liệu Burndown." });
     }
+
+    if (mode === 'hours') {
+      const sprint = await prisma.sprint.findUnique({
+        where: { id: sprintId },
+        include: {
+          stories: {
+            include: {
+              tasks: {
+                include: {
+                  workLogs: true
+                }
+              }
+            }
+          }
+        }
+      });
+
+      if (!sprint || sprint.projectId !== projectId) {
+        return res.status(404).json({ error: "Không tìm thấy Sprint." });
+      }
+
+      const tasks = (sprint.stories || []).flatMap((story) => story.tasks || []);
+      const burndown = computeBurndown({ sprint, tasks });
+      return res.json(burndown);
+    }
+
     const sprint = await prisma.sprint.findUnique({
       where: { id: sprintId },
       include: { stories: { include: { statusHistory: true } } }

@@ -31,6 +31,7 @@ model User {
   retroNotes      RetroNote[]          @relation("AuthoredRetroNotes")
   retroVotes      RetroVote[]          @relation("UserRetroVotes")
   pokerVotes      PokerVote[]          @relation("UserPokerVotes")
+  workLogs        WorkLog[]
 }
 
 model Project {
@@ -131,14 +132,30 @@ model Task {
   assigneeId  String?
   assignee    User?     @relation("AssignedTasks", fields: [assigneeId], references: [id])
   dueDate     DateTime?
+  estimateHours Float?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   version     Int       @default(1)
   comments    Comment[]
   attachments Attachment[]
   notifications Notification[]
+  workLogs    WorkLog[]
 
   @@index([id, version])
+}
+
+model WorkLog {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  hours     Float
+  note      String?
+  loggedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
 }
 
 model DailyStandup {

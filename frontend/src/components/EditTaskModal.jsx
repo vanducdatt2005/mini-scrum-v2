@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { updateTask } from '../services/api';
+import { updateTask, getTaskWorkLogs, createTaskWorkLog } from '../services/api';
 import { getSocket } from '../context/SocketContext';
 import { formatTimeAgo, copyDraftToClipboard, buildDraftCopyText } from '../utils/conflictUtils';
 
@@ -23,6 +23,7 @@ export function useEditTaskModal(props, reactLib = React) {
     status: 'TODO',
     assigneeId: '',
     dueDate: '',
+    estimateHours: '',
   });
   const [conflict, setConflict] = useState(null); // { message, latestTask, updatedBy }
   const [showDiff, setShowDiff] = useState(false);
@@ -57,6 +58,7 @@ export function useEditTaskModal(props, reactLib = React) {
         status: task.status || 'TODO',
         assigneeId: task.assigneeId || '',
         dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
+        estimateHours: task.estimateHours !== null && task.estimateHours !== undefined ? String(task.estimateHours) : '',
       });
       setConflict(null);
       setShowDiff(false);
@@ -106,8 +108,18 @@ export function useEditTaskModal(props, reactLib = React) {
   }, [isOpen, task?.id, socketProp]);
 
   const handleSave = async (overridePayload = null) => {
-    setSaving(true);
     setErrorMessage(null);
+
+    let parsedEstimate = null;
+    if (!overridePayload && form.estimateHours !== '' && form.estimateHours !== null && form.estimateHours !== undefined) {
+      parsedEstimate = Number(form.estimateHours);
+      if (!Number.isFinite(parsedEstimate) || parsedEstimate < 0 || parsedEstimate > 999) {
+        setErrorMessage('Giờ ước lượng phải là số từ 0 đến 999');
+        return;
+      }
+    }
+
+    setSaving(true);
     try {
       const payload = overridePayload || {
         title: form.title,
@@ -115,6 +127,7 @@ export function useEditTaskModal(props, reactLib = React) {
         status: form.status,
         assigneeId: form.assigneeId ? form.assigneeId : null,
         dueDate: form.dueDate || null,
+        estimateHours: form.estimateHours === '' ? null : parsedEstimate,
         version: vCurrent,
       };
 
@@ -153,6 +166,7 @@ export function useEditTaskModal(props, reactLib = React) {
       status: lt.status || 'TODO',
       assigneeId: lt.assigneeId || '',
       dueDate: lt.dueDate ? new Date(lt.dueDate).toISOString().split('T')[0] : '',
+      estimateHours: lt.estimateHours !== null && lt.estimateHours !== undefined ? String(lt.estimateHours) : '',
     });
     setVCurrent(lt.version);
     setConflict(null);
@@ -181,6 +195,7 @@ export function useEditTaskModal(props, reactLib = React) {
       status: form.status,
       assigneeId: form.assigneeId ? form.assigneeId : null,
       dueDate: form.dueDate || null,
+      estimateHours: form.estimateHours === '' ? null : Number(form.estimateHours),
       version: newVersion,
     });
   };
@@ -237,6 +252,13 @@ export function useEditTaskModal(props, reactLib = React) {
       latest: formatDueDate(conflict?.latestTask?.dueDate),
       isDiff: (form.dueDate ? new Date(form.dueDate).toISOString().split('T')[0] : '') !==
              (conflict?.latestTask?.dueDate ? new Date(conflict.latestTask.dueDate).toISOString().split('T')[0] : '')
+    },
+    {
+      key: 'estimateHours',
+      label: 'Giờ ước lượng (h)',
+      mine: form.estimateHours !== '' ? `${form.estimateHours}h` : 'Chưa đặt',
+      latest: conflict?.latestTask?.estimateHours !== null && conflict?.latestTask?.estimateHours !== undefined ? `${conflict.latestTask.estimateHours}h` : 'Chưa đặt',
+      isDiff: (form.estimateHours === '' ? null : Number(form.estimateHours)) !== (conflict?.latestTask?.estimateHours ?? null)
     }
   ];
 
@@ -270,7 +292,8 @@ export default function EditTaskModal(props) {
     isOpen,
     onClose,
     task,
-    members = []
+    members = [],
+    onWorkLogSuccess
   } = props;
 
   const {
@@ -290,6 +313,86 @@ export default function EditTaskModal(props) {
     updaterName,
     relativeTimeAgo
   } = useEditTaskModal(props);
+
+  const [worklogs, setWorklogs] = useState([]);
+  const [totalHours, setTotalHours] = useState(0);
+  const [worklogLoading, setWorklogLoading] = useState(false);
+  const [logHours, setLogHours] = useState('');
+  const [logNote, setLogNote] = useState('');
+  const [logSaving, setLogSaving] = useState(false);
+  const [logError, setLogError] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen || !task?.id) return;
+    setTotalHours(task.totalHours ?? 0);
+    setLogHours('');
+    setLogNote('');
+    setLogError(null);
+    let cancelled = false;
+    setWorklogLoading(true);
+    getTaskWorkLogs(task.id)
+      .then((res) => {
+        if (cancelled) return;
+        setWorklogs(res.data?.worklogs || []);
+        setTotalHours(res.data?.totalHours ?? 0);
+      })
+      .catch(() => {
+        if (!cancelled) setWorklogs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setWorklogLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, task?.id]);
+
+  const handleLogWork = async () => {
+    setLogError(null);
+    if (logHours === '' || logHours === null || logHours === undefined) {
+      setLogError('Vui lòng nhập số giờ hợp lệ');
+      return;
+    }
+    const parsed = Number(logHours);
+    if (!Number.isFinite(parsed)) {
+      setLogError('Số giờ phải là một số hợp lệ');
+      return;
+    }
+    if (parsed <= 0) {
+      setLogError('Số giờ phải lớn hơn 0');
+      return;
+    }
+    if (parsed > 24) {
+      setLogError('Số giờ không được vượt quá 24 giờ mỗi lần log');
+      return;
+    }
+    if (logNote.length > 200) {
+      setLogError('Ghi chú không được vượt quá 200 ký tự');
+      return;
+    }
+
+    setLogSaving(true);
+    try {
+      const res = await createTaskWorkLog(task.id, {
+        hours: parsed,
+        note: logNote.trim() || undefined,
+      });
+      const created = res.data?.worklog;
+      const newTotal = res.data?.totalHours ?? totalHours + parsed;
+      if (created) {
+        setWorklogs((prev) => [created, ...prev]);
+      }
+      setTotalHours(newTotal);
+      setLogHours('');
+      setLogNote('');
+      if (onWorkLogSuccess) onWorkLogSuccess(newTotal);
+      toast.success('Đã ghi nhận giờ làm việc!');
+    } catch (err) {
+      setLogError(err.response?.data?.error || err.message || 'Lỗi khi lưu log work');
+    } finally {
+      setLogSaving(false);
+    }
+  };
 
   if (!isOpen || !task) return null;
 
@@ -565,6 +668,113 @@ export default function EditTaskModal(props) {
                   onChange={e => setForm({ ...form, dueDate: e.target.value })}
                   disabled={saving}
                 />
+              </div>
+            </div>
+
+            {/* Giờ ước lượng (SCRUM-78) */}
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                Giờ ước lượng (h)
+              </label>
+              <input
+                type="number"
+                min="0"
+                max="999"
+                step="0.5"
+                data-testid="input-task-estimate"
+                className="w-full px-3.5 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none text-sm"
+                placeholder="VD: 8 (từ 0 đến 999 giờ)"
+                value={form.estimateHours}
+                onChange={e => setForm({ ...form, estimateHours: e.target.value })}
+                disabled={saving}
+              />
+            </div>
+
+            {/* Mục Log work (SCRUM-76) */}
+            <div className="pt-4 border-t border-outline-variant/20 space-y-3" data-testid="worklog-section">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary text-base">schedule</span>
+                  <h4 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                    Log work
+                  </h4>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                  Tổng đã log: {totalHours} giờ
+                </span>
+              </div>
+
+              {logError && (
+                <div className="p-2.5 rounded-xl bg-error/10 border border-error/20 text-error text-xs flex items-center gap-2" data-testid="worklog-error">
+                  <span className="material-symbols-outlined text-sm">error</span>
+                  <span>{logError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
+                <div className="sm:col-span-3">
+                  <input
+                    type="number"
+                    min="0.1"
+                    max="24"
+                    step="0.25"
+                    data-testid="input-worklog-hours"
+                    className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm outline-none focus:border-primary"
+                    placeholder="Số giờ (≤24)"
+                    value={logHours}
+                    onChange={e => setLogHours(e.target.value)}
+                    disabled={logSaving}
+                  />
+                </div>
+                <div className="sm:col-span-7">
+                  <input
+                    type="text"
+                    maxLength={200}
+                    data-testid="input-worklog-note"
+                    className="w-full px-3 py-2 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm outline-none focus:border-primary"
+                    placeholder="Ghi chú công việc (tối đa 200 ký tự)..."
+                    value={logNote}
+                    onChange={e => setLogNote(e.target.value)}
+                    disabled={logSaving}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <button
+                    type="button"
+                    data-testid="btn-save-worklog"
+                    disabled={logSaving}
+                    onClick={handleLogWork}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                  >
+                    {logSaving ? 'Đang lưu...' : 'Lưu'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                {worklogLoading ? (
+                  <p className="text-xs text-on-surface-variant italic">Đang tải lịch sử log work...</p>
+                ) : worklogs.length === 0 ? (
+                  <p className="text-xs text-on-surface-variant italic">Chưa có lần log work nào.</p>
+                ) : (
+                  worklogs.map((w) => (
+                    <div
+                      key={w.id}
+                      className="p-2 rounded-xl bg-surface-container-low border border-outline-variant/20 text-xs flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-on-surface">
+                          {w.user?.fullName || w.user?.email || 'Thành viên'}{' '}
+                          <span className="text-primary font-bold">+{w.hours}h</span>
+                        </div>
+                        {w.note && <p className="text-on-surface-variant break-words mt-0.5">{w.note}</p>}
+                      </div>
+                      <span className="text-[10px] text-on-surface-variant whitespace-nowrap shrink-0">
+                        {new Date(w.loggedAt).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>

@@ -1,5 +1,5 @@
 //frontend/src/components/TaskCard.jsx
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import CommentSection from './CommentSection';
@@ -17,6 +17,8 @@ export function TaskCard({
   assignee, 
   assigneeId, 
   dueDate,
+  estimateHours = null,
+  totalHours = 0,
   version = 1,
   members = [], 
   userRole = 'MEMBER',
@@ -42,7 +44,12 @@ export function TaskCard({
   const [activeTab, setActiveTab] = useState(null);
   const [showComments, setShowComments] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [displayTotalHours, setDisplayTotalHours] = useState(totalHours || 0);
   const dateInputRef = useRef(null);
+
+  useEffect(() => {
+    setDisplayTotalHours(totalHours || 0);
+  }, [totalHours]);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -166,8 +173,18 @@ export function TaskCard({
       </div>
 
       <div className="mt-2 flex justify-between items-center border-t border-outline-variant/10 pt-2">
-        <div className="text-[9px] font-bold text-outline-variant uppercase tracking-wider">
-           {status}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="text-[9px] font-bold text-outline-variant uppercase tracking-wider">
+             {status}
+          </div>
+          {displayTotalHours > 0 && (
+            <span
+              data-testid="task-logged-hours-badge"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
+            >
+              Đã log: {displayTotalHours} giờ
+            </span>
+          )}
         </div>
         
         <div 
@@ -285,9 +302,12 @@ export function TaskCard({
           assignee,
           assigneeId,
           dueDate,
+          estimateHours,
+          totalHours: displayTotalHours,
           version: version ?? 1
         }}
         members={members}
+        onWorkLogSuccess={(newTotal) => setDisplayTotalHours(newTotal)}
         onSaveSuccess={(updated) => {
           if (onUpdate) onUpdate(updated);
         }}

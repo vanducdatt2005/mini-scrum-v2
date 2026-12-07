@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import JoinProjectModal from "./JoinProjectModal";
 import JoinPokerModal from "./JoinPokerModal";
 
-export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, projectId }) {
+export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, projectId, onboardingStatus }) {
   const navigate = useNavigate();
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showPokerModal, setShowPokerModal] = useState(false);
@@ -16,6 +16,12 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
     { icon: "rate_review", label: "Retrospective", href: projectId ? `/projects/${projectId}/retro` : "#" },
     { icon: "emoji_events", label: "Hall of Estimate", href: projectId ? `/projects/${projectId}/hall-of-estimate` : "/hall-of-estimate" },
     { icon: "assessment", label: "Reports", href: projectId ? `/projects/${projectId}/reports` : "#" },
+    {
+      icon: "explore",
+      label: "Onboarding",
+      href: projectId ? `/projects/${projectId}/onboarding` : "/onboarding",
+      showPendingDot: Boolean(projectId && onboardingStatus && onboardingStatus !== "COMPLETED"),
+    },
   ];
 
   const bottomItems = [
@@ -55,7 +61,7 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
 
         {/* Nav */}
         <nav className="flex-1 space-y-0.5 md:space-y-1 pr-2 md:pr-4">
-        {navItems.map(({ icon, label, href }) =>
+        {navItems.map(({ icon, label, href, showPendingDot }) =>
             label === activePage ? (
               <button
                 key={label}
@@ -66,7 +72,7 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
                 className="w-full flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2.5 md:py-3 bg-primary/10 text-primary rounded-r-full shadow-sm font-['Inter'] text-xs md:text-sm font-bold transition-all text-left"
               >
                 <span className="material-symbols-outlined filled text-[20px] md:text-[24px]">{icon}</span>
-                <span>{label}</span>
+                <span className="flex-1">{label}</span>
               </button>
             ) : (
               <button
@@ -78,7 +84,13 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
                 className="w-full flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2.5 md:py-3 text-on-surface-variant hover:pl-5 md:hover:pl-8 hover:text-primary font-['Inter'] text-xs md:text-sm font-medium transition-all text-left"
               >
                 <span className="material-symbols-outlined text-[20px] md:text-[24px]">{icon}</span>
-                <span>{label}</span>
+                <span className="flex-1">{label}</span>
+                {showPendingDot && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
+                    title="Chưa hoàn tất Onboarding"
+                  />
+                )}
               </button>
             )
           )}

@@ -209,9 +209,20 @@ export default function ManageMembers() {
                 {isPO ? 'Bạn là Product Owner (PO) — có quyền thay đổi vai trò, tạo lại mã mời và xóa thành viên.' : isManagement ? 'Bạn là Scrum Master (SM) — có quyền thay đổi vai trò và mời thành viên.' : 'Bạn đang xem danh sách thành viên dự án.'}
               </p>
             </div>
-            <div className="bg-primary/5 px-4 py-3 rounded-2xl flex md:flex-col items-center justify-between md:justify-center min-w-[100px] gap-2">
-              <span className="text-2xl font-black text-primary leading-none">{members.length}</span>
-              <span className="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Members</span>
+            <div className="flex items-center gap-3">
+              {isManagement && (
+                <button
+                  onClick={() => navigate(`/projects/${projectId}/onboarding`)}
+                  className="px-4 py-3 bg-white border border-outline-variant/20 text-on-surface rounded-2xl text-xs font-bold hover:border-primary/40 hover:text-primary transition-all flex items-center gap-2 shadow-sm"
+                >
+                  <span className="material-symbols-outlined text-base text-primary">explore</span>
+                  <span>Tiến độ Onboarding</span>
+                </button>
+              )}
+              <div className="bg-primary/5 px-4 py-3 rounded-2xl flex md:flex-col items-center justify-between md:justify-center min-w-[100px] gap-2">
+                <span className="text-2xl font-black text-primary leading-none">{members.length}</span>
+                <span className="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Members</span>
+              </div>
             </div>
           </div>
 
@@ -357,7 +368,43 @@ export default function ManageMembers() {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-none pt-3 sm:pt-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {isManagement && (() => {
+                          const completedCount = Array.isArray(member.onboardingChecklist)
+                            ? member.onboardingChecklist.length
+                            : 0;
+                          const status = member.onboardingStatus || "NOT_STARTED";
+                          const badgeMap = {
+                            COMPLETED: {
+                              text: "Hoàn tất Onboarding",
+                              cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                              icon: "verified",
+                            },
+                            IN_PROGRESS: {
+                              text: `Onboarding ${completedCount}/5`,
+                              cls: "bg-blue-50 text-blue-700 border-blue-200",
+                              icon: "checklist",
+                            },
+                            SKIPPED: {
+                              text: `Để sau (${completedCount}/5)`,
+                              cls: "bg-amber-50 text-amber-700 border-amber-200",
+                              icon: "pause_circle",
+                            },
+                            NOT_STARTED: {
+                              text: "Chưa Onboarding",
+                              cls: "bg-slate-100 text-slate-600 border-slate-200",
+                              icon: "hourglass_empty",
+                            },
+                          };
+                          const badge = badgeMap[status] || badgeMap.NOT_STARTED;
+                          return (
+                            <div className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl ${badge.cls}`}>
+                              <span className="material-symbols-outlined text-sm">{badge.icon}</span>
+                              <span className="text-[10px] font-black uppercase tracking-widest">{badge.text}</span>
+                            </div>
+                          );
+                        })()}
+
                         {member.status === 'PENDING' && (
                           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl">
                             <span className="material-symbols-outlined text-sm">schedule</span>

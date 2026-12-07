@@ -41,9 +41,11 @@ model Project {
   goal                 String?
   inviteCode           String?         @unique
   isMoodAnonymous      Boolean         @default(false) @map("is_mood_anonymous")
-  dailyReminderTime    String?         @default("09:00") @map("daily_reminder_time") // HH:mm (vd "09:00")
-  dailyReminderEnabled Boolean         @default(true) @map("daily_reminder_enabled")
-  createdAt            DateTime        @default(now())
+  dailyReminderTime     String?         @default("09:00") @map("daily_reminder_time") // HH:mm (vd "09:00")
+  dailyReminderEnabled           Boolean         @default(true) @map("daily_reminder_enabled")
+  onboardingConventions          String?         @map("onboarding_conventions")
+  onboardingConventionsUpdatedAt DateTime?       @map("onboarding_conventions_updated_at")
+  createdAt                      DateTime        @default(now())
   members         ProjectMember[]
   userStories     UserStory[]
   sprints         Sprint[]
@@ -55,15 +57,21 @@ model Project {
 }
 
 model ProjectMember {
-  id            String  @id @default(cuid())
-  userId        String
-  projectId     String
-  role          String
-  status        String  @default("ACCEPTED")
-  nickname      String? @map("nickname")
-  projectAvatar String? @map("project_avatar")
-  project       Project @relation(fields: [projectId], references: [id])
-  user          User    @relation(fields: [userId], references: [id])
+  id                    String    @id @default(cuid())
+  userId                String
+  projectId             String
+  role                  String
+  status                String    @default("ACCEPTED")
+  nickname              String?   @map("nickname")
+  projectAvatar         String?   @map("project_avatar")
+  onboardingStatus      String    @default("NOT_STARTED") @map("onboarding_status") // NOT_STARTED, IN_PROGRESS, SKIPPED, COMPLETED
+  onboardingChecklist   Json      @default("[]") @map("onboarding_checklist")
+  onboardingStartedAt          DateTime? @map("onboarding_started_at")
+  onboardingDismissedAt        DateTime? @map("onboarding_dismissed_at")
+  onboardingCompletedAt        DateTime? @map("onboarding_completed_at")
+  onboardingConventionsSeenAt  DateTime? @map("onboarding_conventions_seen_at")
+  project                      Project   @relation(fields: [projectId], references: [id])
+  user                  User      @relation(fields: [userId], references: [id])
 
   @@unique([userId, projectId])
 }

@@ -20,6 +20,7 @@ const activityRoutes = require('./routes/activityRoutes');
 const retroRoutes = require('./routes/retroRoutes');
 const pokerLeaderboardRoutes = require('./routes/pokerLeaderboardRoutes');
 const dailyReminderRoutes = require('./routes/dailyReminderRoutes');
+const onboardingRoutes = require('./routes/onboardingRoutes');
 const { persistPokerRoundVotes } = require('./services/pokerLeaderboardService');
 const { parseReminderTime, checkAndSendDailyReminders } = require('./services/dailyReminderService');
 const { getUserDailyStreak } = require('./services/streakService');
@@ -79,6 +80,7 @@ app.use('/api', activityRoutes);
 app.use('/api', retroRoutes);
 app.use('/api', pokerLeaderboardRoutes);
 app.use('/api', dailyReminderRoutes);
+app.use('/api', onboardingRoutes);
 
 
 // Middleware auth (dùng cho tất cả route cần quyền)
@@ -580,9 +582,15 @@ app.post("/api/project", authMiddleware, async (req, res) => {
       data: { name, description, goal, inviteCode },
     });
 
-    // Tự động gán người tạo làm Product Owner (PO)
+    // Tự động gán người tạo làm Product Owner (PO) và đánh dấu đã hoàn tất onboarding khởi tạo
     await prisma.projectMember.create({
-      data: { userId, projectId: project.id, role: "PO" }
+      data: {
+        userId,
+        projectId: project.id,
+        role: "PO",
+        onboardingStatus: "COMPLETED",
+        onboardingCompletedAt: new Date()
+      }
     });
 
     res.json({ message: "Tạo Project thành công", projectId: project.id });

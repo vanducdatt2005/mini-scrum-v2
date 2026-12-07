@@ -189,6 +189,14 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                         <div className="w-full h-full bg-sky-500/15 text-sky-600 flex items-center justify-center">
                           <span className="material-symbols-outlined text-xl">notifications_active</span>
                         </div>
+                      ) : notif.type === 'PROJECT_CONVENTIONS_UPDATED' ? (
+                        <div className="w-full h-full bg-amber-500/15 text-amber-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">campaign</span>
+                        </div>
+                      ) : notif.type === 'ONBOARDING_COMPLETED' ? (
+                        <div className="w-full h-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">verified</span>
+                        </div>
                       ) : avatarUrl ? (
                         <img src={avatarUrl} alt={senderName} className="w-full h-full object-cover" />
                       ) : (
@@ -206,9 +214,13 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                             ? 'text-primary' 
                             : notif.type === 'COMMENT_MENTIONED'
                               ? 'text-amber-600 dark:text-amber-400'
-                              : notif.type === 'DAILY_REMINDER'
-                                ? 'text-sky-600 dark:text-sky-400'
-                                : 'text-slate-600 dark:text-slate-400'
+                            : notif.type === 'DAILY_REMINDER'
+                              ? 'text-sky-600 dark:text-sky-400'
+                              : notif.type === 'PROJECT_CONVENTIONS_UPDATED'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : notif.type === 'ONBOARDING_COMPLETED'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-slate-600 dark:text-slate-400'
                         }`}>
                           {notif.type === 'TASK_ASSIGNED' 
                             ? 'Giao việc mới' 
@@ -216,7 +228,11 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                               ? 'Nhắc tên trong bình luận'
                               : notif.type === 'DAILY_REMINDER'
                                 ? 'Nhắc nhẹ Daily'
-                                : 'Thông báo'}
+                                : notif.type === 'PROJECT_CONVENTIONS_UPDATED'
+                                  ? 'Lưu ý quy ước nhóm'
+                                  : notif.type === 'ONBOARDING_COMPLETED'
+                                    ? 'Hoàn tất Onboarding'
+                                    : 'Thông báo'}
                         </span>
                         {/* Thời gian tương đối (ví dụ: "2 phút trước") */}
                         <span className="text-[10px] text-slate-400 shrink-0 font-medium">

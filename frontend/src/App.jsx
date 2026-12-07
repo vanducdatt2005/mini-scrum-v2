@@ -19,6 +19,7 @@ import SprintSummary from './pages/SprintSummary';
 import Settings from './pages/Settings';
 import PokerRoomPage from './pages/PokerRoomPage';
 import HallOfEstimatePage from './pages/HallOfEstimatePage';
+import OnboardingPage from './pages/OnboardingPage';
 import RetroPage from './pages/RetroPage';
 
 function App() {
@@ -53,6 +54,9 @@ function App() {
             {/* US-040: HALL OF ESTIMATE (BẢNG XẾP HẠNG VUI POKER THEO SPRINT) */}
             <Route path="/projects/:projectId/hall-of-estimate" element={<HallOfEstimatePage />} />
             <Route path="/hall-of-estimate" element={<HallOfEstimatePage />} />
+            {/* US-109: ONBOARDING THÀNH VIÊN MỚI */}
+            <Route path="/projects/:projectId/onboarding" element={<OnboardingPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
           </Routes>
         </NotificationProvider>
       </SidebarProvider>

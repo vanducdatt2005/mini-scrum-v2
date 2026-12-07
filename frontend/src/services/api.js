@@ -161,4 +161,12 @@ export const updateRetroSession = (retroId, data) => api.patch(`/retros/${retroI
 export const voteRetroNote = (retroId, noteId) => api.post(`/retros/${retroId}/notes/${noteId}/vote`);
 export const convertRetroNote = (retroId, noteId, data) => api.post(`/retros/${retroId}/notes/${noteId}/convert`, data);
 
+// ONBOARDING THÀNH VIÊN MỚI (US109)
+export const getProjectOnboarding = (projectId) => api.get(`/projects/${projectId}/onboarding`);
+export const updateOnboardingChecklist = (projectId, data) => api.patch(`/projects/${projectId}/onboarding/checklist`, data);
+export const deferProjectOnboarding = (projectId) => api.post(`/projects/${projectId}/onboarding/defer`);
+export const getTeamOnboardingProgress = (projectId) => api.get(`/projects/${projectId}/onboarding/team-progress`);
+export const updateOnboardingConventions = (projectId, data) => api.patch(`/projects/${projectId}/onboarding/conventions`, data);
+export const ackOnboardingConventions = (projectId) => api.post(`/projects/${projectId}/onboarding/conventions/ack`);
+
 export default api;

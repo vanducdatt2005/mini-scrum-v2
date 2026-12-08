@@ -92,7 +92,9 @@ router.get('/project/:projectId/userstories', async (req, res) => {
       where,
       // 2. Trả về toàn bộ data của assignee
       include: {
-        assignee: true 
+        assignee: true,
+        comments: { select: { id: true } },
+        attachments: { select: { id: true, fileType: true } }
       },
       orderBy: { createdAt: 'desc' },
       skip,
@@ -143,7 +145,9 @@ router.patch('/:id', async (req, res) => {
       where: { id },
       data: dataToUpdate,
       include: {
-        assignee: true
+        assignee: true,
+        comments: { select: { id: true } },
+        attachments: { select: { id: true, fileType: true } }
       }
     });
 
@@ -215,9 +219,11 @@ router.get('/backlog', async (req, res) => {
           { backlogOrder: 'asc' },
           { id: 'asc' }
         ],
-        // 2. Đầy đủ assignee
+        // 2. Đầy đủ assignee, số lượng comment và tệp media đính kèm
         include: {
-          assignee: true
+          assignee: true,
+          comments: { select: { id: true } },
+          attachments: { select: { id: true, fileType: true } }
         }
       }),
       prisma.userStory.count({ where })
@@ -242,6 +248,7 @@ router.get('/backlog', async (req, res) => {
       })
     )].sort();
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({
       content: content.map(formatUserStory), // 3. Trả về tags dạng Array thật
       pagination: {

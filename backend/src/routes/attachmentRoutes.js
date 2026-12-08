@@ -1,113 +1,304 @@
-const { recordActivity } = require('../services/activityService');
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
 const path = require('path');
+const fs = require('fs');
 const jwt = require('jsonwebtoken');
+const { PrismaClient } = require('@prisma/client');
+const { recordActivity } = require('../services/activityService');
+const {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  MAX_ATTACHMENT_SIZE_MB,
+  sanitizeFileName,
+  validateAttachmentFile,
+  enrichAttachment
+} = require('../services/attachmentService');
 
-// Auth middleware cục bộ cho attachment routes
+const prisma = new PrismaClient();
+const uploadDir = path.resolve(__dirname, '../../uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const getUserId = (req) => req.user?.userId || req.user?.id;
+
 const authMiddleware = (req, res, next) => {
-    const token = req.headers.authorization?.split(" ")[1];
-    if (!token) {
-        return res.status(401).json({ error: "Không có token" });
-    }
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || "mini_scrum_secret");
-        req.user = decoded;
-        next();
-    } catch (err) {
-        res.status(401).json({ error: "Token không hợp lệ" });
-    }
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) {
+    return res.status(401).json({ error: 'Không có token xác thực' });
+  }
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'mini_scrum_secret');
+    req.user = decoded;
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: 'Token không hợp lệ hoặc đã hết hạn' });
+  }
 };
 
-// Cấu hình lưu file vào thư mục /uploads
+function removeUploadedFileSafely(fileUrlOrPath) {
+  if (!fileUrlOrPath) return;
+  try {
+    let targetPath = fileUrlOrPath;
+    if (String(fileUrlOrPath).startsWith('/uploads/')) {
+      const fileName = path.basename(fileUrlOrPath);
+      targetPath = path.join(uploadDir, fileName);
+    }
+    const resolved = path.resolve(targetPath);
+    if (resolved.startsWith(uploadDir) && fs.existsSync(resolved)) {
+      fs.unlinkSync(resolved);
+    }
+  } catch (err) {
+    console.warn('[Attachment] Không thể xóa file vật lý:', err.message);
+  }
+}
+
+async function verifyEntityMembership({ userStoryId, taskId, userId, systemRole }) {
+  let projectId = null;
+
+  if (userStoryId) {
+    const story = await prisma.userStory.findUnique({
+      where: { id: userStoryId },
+      select: { id: true, projectId: true }
+    });
+    if (!story) {
+      return { error: 'Không tìm thấy User Story tương ứng', status: 404 };
+    }
+    projectId = story.projectId;
+  } else if (taskId) {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, userStory: { select: { projectId: true } } }
+    });
+    if (!task) {
+      return { error: 'Không tìm thấy Task tương ứng', status: 404 };
+    }
+    projectId = task.userStory?.projectId || null;
+  } else {
+    return { error: 'Thiếu userStoryId hoặc taskId', status: 400 };
+  }
+
+  if (systemRole === 'ADMIN') {
+    return { projectId };
+  }
+
+  if (projectId) {
+    const member = await prisma.projectMember.findUnique({
+      where: { userId_projectId: { userId, projectId } },
+      select: { status: true }
+    });
+    if (!member || (member.status && member.status !== 'ACCEPTED')) {
+      return { error: 'Bạn không có quyền truy cập tệp đính kèm của dự án này', status: 403 };
+    }
+  }
+
+  return { projectId };
+}
+
 const storage = multer.diskStorage({
-    destination: 'uploads/',
-    filename: (req, file, cb) => {
-        cb(null, Date.now() + '-' + file.originalname);
+  destination: (req, file, cb) => {
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
     }
-});
-const upload = multer({ storage });
-
-// API lấy danh sách file (hỗ trợ cả userStoryId và taskId)
-router.get('/', async (req, res) => {
-    const { userStoryId, taskId } = req.query;
-    try {
-        const where = {};
-        if (userStoryId) where.userStoryId = userStoryId;
-        if (taskId) where.taskId = taskId;
-
-        const attachments = await prisma.attachment.findMany({
-            where,
-            orderBy: { createdAt: 'desc' }
-        });
-        res.json(attachments);
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const rand = Math.random().toString(36).slice(2, 8);
+    const safeName = sanitizeFileName(file.originalname);
+    cb(null, `${Date.now()}-${rand}-${safeName}`);
+  }
 });
 
-// API upload file (cần auth để lấy userId)
-router.post('/upload', authMiddleware, upload.single('file'), async (req, res) => {
-    const { userStoryId, taskId } = req.body;
-    try {
-        if (!req.file) {
-            return res.status(400).json({ error: "Không có file được gửi lên" });
-        }
-
-        const attachment = await prisma.attachment.create({
-            data: {
-                fileName: req.file.originalname,
-                fileUrl: `/uploads/${req.file.filename}`,
-                fileType: req.file.mimetype,
-                fileSize: req.file.size,
-                userId: req.user.userId,
-                userStoryId: userStoryId || null,
-                taskId: taskId || null
-            }
-        });
-        recordActivity({
-            entityType: taskId ? 'TASK' : 'USER_STORY',
-            entityId: taskId || userStoryId,
-            actorId: req.user.userId,
-            actionType: 'ATTACHMENT_ADDED',
-            changesPayload: {
-                attachmentId: attachment.id,
-                fileName: req.file.originalname,
-                fileSize: req.file.size
-            }
-        });
-
-        res.status(201).json(attachment);
-    } catch (error) {
-        console.error("Lỗi upload attachment:", error);
-        res.status(500).json({ error: error.message });
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: MAX_ATTACHMENT_SIZE_BYTES
+  },
+  fileFilter: (req, file, cb) => {
+    const validation = validateAttachmentFile({
+      originalname: file.originalname,
+      mimetype: file.mimetype
+    });
+    if (!validation.valid) {
+      const err = new Error(validation.error);
+      err.code = validation.code;
+      err.statusCode = validation.status;
+      return cb(err, false);
     }
+    return cb(null, true);
+  }
 });
 
-// API xóa file
+function handleMulterSingle(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (!err) return next();
+
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        code: 'FILE_TOO_LARGE',
+        error: `Dung lượng tệp vượt quá giới hạn cho phép (tối đa ${MAX_ATTACHMENT_SIZE_MB} MB).`
+      });
+    }
+
+    return res.status(err.statusCode || 400).json({
+      code: err.code || 'UPLOAD_VALIDATION_ERROR',
+      error: err.message || 'Tệp tải lên không hợp lệ.'
+    });
+  });
+}
+
+// GET /api/attachments?userStoryId=... | ?taskId=...
+router.get('/', authMiddleware, async (req, res) => {
+  const { userStoryId, taskId } = req.query;
+  const userId = getUserId(req);
+
+  try {
+    if (!userStoryId && !taskId) {
+      return res.status(400).json({ error: 'Vui lòng cung cấp userStoryId hoặc taskId' });
+    }
+
+    const access = await verifyEntityMembership({
+      userStoryId: userStoryId ? String(userStoryId) : null,
+      taskId: taskId ? String(taskId) : null,
+      userId,
+      systemRole: req.user?.role
+    });
+    if (access.error) {
+      return res.status(access.status).json({ error: access.error });
+    }
+
+    const where = {};
+    if (userStoryId) where.userStoryId = String(userStoryId);
+    if (taskId) where.taskId = String(taskId);
+
+    const attachments = await prisma.attachment.findMany({
+      where,
+      include: {
+        user: { select: { id: true, fullName: true, avatar: true } }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    return res.json(attachments.map(enrichAttachment));
+  } catch (error) {
+    console.error('Lỗi tải danh sách attachment:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi tải danh sách tệp đính kèm' });
+  }
+});
+
+// POST /api/attachments/upload (AC1 & AC2)
+router.post('/upload', authMiddleware, handleMulterSingle, async (req, res) => {
+  const { userStoryId, taskId } = req.body || {};
+  const userId = getUserId(req);
+
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Không có tệp được gửi lên' });
+    }
+
+    const postValidation = validateAttachmentFile({
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size
+    });
+    if (!postValidation.valid) {
+      removeUploadedFileSafely(req.file.path);
+      return res.status(postValidation.status).json({
+        code: postValidation.code,
+        error: postValidation.error
+      });
+    }
+
+    const access = await verifyEntityMembership({
+      userStoryId: userStoryId ? String(userStoryId) : null,
+      taskId: taskId ? String(taskId) : null,
+      userId,
+      systemRole: req.user?.role
+    });
+    if (access.error) {
+      removeUploadedFileSafely(req.file.path);
+      return res.status(access.status).json({ error: access.error });
+    }
+
+    const attachment = await prisma.attachment.create({
+      data: {
+        fileName: req.file.originalname,
+        fileUrl: `/uploads/${req.file.filename}`,
+        fileType: req.file.mimetype,
+        fileSize: req.file.size,
+        userId,
+        userStoryId: userStoryId ? String(userStoryId) : null,
+        taskId: taskId ? String(taskId) : null
+      },
+      include: {
+        user: { select: { id: true, fullName: true, avatar: true } }
+      }
+    });
+
+    recordActivity({
+      entityType: taskId ? 'TASK' : 'USER_STORY',
+      entityId: String(taskId || userStoryId),
+      actorId: userId,
+      actionType: 'ATTACHMENT_ADDED',
+      changesPayload: {
+        attachmentId: attachment.id,
+        fileName: req.file.originalname,
+        fileSize: req.file.size
+      }
+    });
+
+    return res.status(201).json(enrichAttachment(attachment));
+  } catch (error) {
+    removeUploadedFileSafely(req.file?.path);
+    console.error('Lỗi upload attachment:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi lưu tệp đính kèm' });
+  }
+});
+
+// DELETE /api/attachments/:id (AC3)
 router.delete('/:id', authMiddleware, async (req, res) => {
-    try {
-        const att = await prisma.attachment.findUnique({ where: { id: req.params.id } });
-        if (att) {
-            recordActivity({
-                entityType: att.taskId ? 'TASK' : 'USER_STORY',
-                entityId: att.taskId || att.userStoryId,
-                actorId: req.user.userId,
-                actionType: 'ATTACHMENT_REMOVED',
-                changesPayload: {
-                    attachmentId: att.id,
-                    fileName: att.fileName
-                }
-            });
-        }
-        await prisma.attachment.delete({ where: { id: req.params.id } });
-        res.json({ message: "Xóa file thành công" });
-    } catch (error) {
-        res.status(500).json({ error: error.message });
+  const userId = getUserId(req);
+
+  try {
+    const att = await prisma.attachment.findUnique({ where: { id: req.params.id } });
+    if (!att) {
+      return res.status(404).json({ error: 'Không tìm thấy tệp đính kèm cần xóa' });
     }
+
+    const access = await verifyEntityMembership({
+      userStoryId: att.userStoryId,
+      taskId: att.taskId,
+      userId,
+      systemRole: req.user?.role
+    });
+    if (access.error && att.userId !== userId) {
+      return res.status(access.status).json({ error: access.error });
+    }
+
+    await prisma.attachment.delete({ where: { id: att.id } });
+    removeUploadedFileSafely(att.fileUrl);
+
+    if (att.taskId || att.userStoryId) {
+      recordActivity({
+        entityType: att.taskId ? 'TASK' : 'USER_STORY',
+        entityId: att.taskId || att.userStoryId,
+        actorId: userId,
+        actionType: 'ATTACHMENT_REMOVED',
+        changesPayload: {
+          attachmentId: att.id,
+          fileName: att.fileName
+        }
+      });
+    }
+
+    return res.json({
+      message: 'Đã gỡ tệp đính kèm thành công',
+      id: att.id
+    });
+  } catch (error) {
+    console.error('Lỗi xóa attachment:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi xóa tệp đính kèm' });
+  }
 });
 
 module.exports = router;

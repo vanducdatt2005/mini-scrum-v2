@@ -1010,7 +1010,8 @@ app.patch("/api/userstory/:id", authMiddleware, async (req, res) => {
             assignee: { select: { id: true, fullName: true, email: true, avatar: true } }
           }
         },
-        comments: { select: { id: true } }
+        comments: { select: { id: true } },
+        attachments: { select: { id: true, fileType: true } }
       }
     });
 
@@ -1082,6 +1083,10 @@ app.get("/api/userstory/:id", async (req, res) => {
         comments: {
           include: { user: { select: { id: true, fullName: true, email: true, avatar: true } } },
           orderBy: { createdAt: "asc" }
+        },
+        attachments: {
+          select: { id: true, fileName: true, fileUrl: true, fileType: true, fileSize: true, createdAt: true },
+          orderBy: { createdAt: "desc" }
         }
       },
     });
@@ -1154,6 +1159,7 @@ app.get("/api/project/:projectId/userstories", async (req, res) => {
       include: {
         assignee: { select: { fullName: true, email: true, avatar: true } },
         comments: { select: { id: true } },
+        attachments: { select: { id: true, fileType: true } },
         tasks: {
           orderBy: { createdAt: "asc" },
           include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } }
@@ -1210,6 +1216,9 @@ app.get("/api/project/:projectId/board-state", authMiddleware, async (req, res) 
         },
         comments: {
           select: { id: true }
+        },
+        attachments: {
+          select: { id: true, fileType: true }
         }
       },
       orderBy: [{ backlogOrder: "asc" }, { title: "asc" }]
@@ -1242,6 +1251,7 @@ app.get("/api/project/:projectId/sprints", authMiddleware, async (req, res) => {
           include: {
             assignee: { select: { fullName: true, email: true, avatar: true } },
             comments: { select: { id: true } },
+            attachments: { select: { id: true, fileType: true } },
             tasks: {
               include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } },
               orderBy: { createdAt: "asc" }
@@ -1297,6 +1307,8 @@ app.get("/api/sprint/:id", authMiddleware, async (req, res) => {
         stories: {
           include: {
             assignee: { select: { fullName: true, email: true, avatar: true } },
+            comments: { select: { id: true } },
+            attachments: { select: { id: true, fileType: true } },
             tasks: {
               include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } },
               orderBy: { createdAt: "asc" }

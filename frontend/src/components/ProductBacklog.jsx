@@ -114,6 +114,20 @@ export default function ProductBacklog({
     }
   }, [projectId, serverPagination.page, internalSearchTerm, internalFilterPriority, internalFilterStatus, internalFilterTag]);
 
+  // Đồng bộ số lượng media đính kèm vào serverStories ngay khi upload/xóa trong modal
+  useEffect(() => {
+    const handleAttachmentsChanged = (e) => {
+      if (e.detail?.entityType === 'userStory' && e.detail?.entityId) {
+        const nextAttachments = Array.isArray(e.detail.attachments) ? e.detail.attachments : [];
+        setServerStories((prev) =>
+          prev.map((s) => (s.id === e.detail.entityId ? { ...s, attachments: nextAttachments } : s))
+        );
+      }
+    };
+    window.addEventListener('entity:attachments-changed', handleAttachmentsChanged);
+    return () => window.removeEventListener('entity:attachments-changed', handleAttachmentsChanged);
+  }, []);
+
   // Reset về trang 1 khi thay đổi filter/search
   const resetToFirstPage = () => {
     setServerPagination(prev => ({ ...prev, page: 1 }));

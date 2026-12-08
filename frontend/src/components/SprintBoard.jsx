@@ -1,5 +1,5 @@
 // frontend/src/components/SprintBoard.jsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import KanbanColumn from './KanbanColumn';
 
 export default function SprintBoard({ 
@@ -17,6 +17,18 @@ export default function SprintBoard({
   projectId
 }) {
   const resolvedProjectId = projectId || sprint?.projectId;
+  const [liveAttachmentCounts, setLiveAttachmentCounts] = useState({});
+
+  useEffect(() => {
+    const handleAttachmentsChanged = (e) => {
+      if (e.detail?.entityType === 'userStory' && e.detail?.entityId) {
+        const nextCount = Array.isArray(e.detail.attachments) ? e.detail.attachments.length : 0;
+        setLiveAttachmentCounts((prev) => ({ ...prev, [e.detail.entityId]: nextCount }));
+      }
+    };
+    window.addEventListener('entity:attachments-changed', handleAttachmentsChanged);
+    return () => window.removeEventListener('entity:attachments-changed', handleAttachmentsChanged);
+  }, []);
 
   return (
     <div className="space-y-8">
@@ -61,6 +73,30 @@ export default function SprintBoard({
                   <span className="material-symbols-outlined text-[13px]">forum</span>
                   <span>{story.comments?.length || 0}</span>
                 </button>
+
+                {/* Badge Media đính kèm */}
+                {(() => {
+                  const mediaCount =
+                    liveAttachmentCounts[story.id] !== undefined
+                      ? liveAttachmentCounts[story.id]
+                      : (story.attachments?.length || 0);
+                  return (
+                    <button
+                      onClick={() => onEditStory && onEditStory(story, 'comments')}
+                      className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${
+                        mediaCount > 0
+                          ? 'text-amber-700 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20'
+                          : 'text-on-surface-variant/70 bg-surface-container border-outline-variant/25 hover:bg-surface-container-high'
+                      }`}
+                      title={mediaCount > 0 ? `${mediaCount} tệp media đính kèm` : 'Chưa có tệp media đính kèm'}
+                    >
+                      <span className="material-symbols-outlined text-[13px]">
+                        {mediaCount > 0 ? 'perm_media' : 'attach_file'}
+                      </span>
+                      <span>{mediaCount}</span>
+                    </button>
+                  );
+                })()}
 
                 {/* Nút Lịch sử hoạt động (Activity Log) */}
                 <button 

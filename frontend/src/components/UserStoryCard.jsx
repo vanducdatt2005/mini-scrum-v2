@@ -1,5 +1,5 @@
 //frontend/src/components/UserStoryCard.jsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { getAvatarUrl, createPokerRoom } from '../services/api';
@@ -38,11 +38,27 @@ export default function UserStoryCard({
   onToggleSelect,
   onAddTask,
   comments = [],
+  attachments = [],
   dragProps = {},
   members = []
 }) {
   const isSprint = variant === "sprint";
   const isManagement = userRole === "PO" || userRole === "SM";
+  const [attachmentCount, setAttachmentCount] = useState(attachments.length);
+
+  useEffect(() => {
+    setAttachmentCount(attachments.length);
+  }, [attachments.length]);
+
+  useEffect(() => {
+    const handleAttachmentsChanged = (e) => {
+      if (e.detail?.entityType === 'userStory' && e.detail?.entityId === id) {
+        setAttachmentCount(Array.isArray(e.detail.attachments) ? e.detail.attachments.length : 0);
+      }
+    };
+    window.addEventListener('entity:attachments-changed', handleAttachmentsChanged);
+    return () => window.removeEventListener('entity:attachments-changed', handleAttachmentsChanged);
+  }, [id]);
   const [showDetails, setShowDetails] = useState(false);
   const [isPokerModalOpen, setIsPokerModalOpen] = useState(false);
   const [pokerRoom, setPokerRoom] = useState(null);
@@ -165,10 +181,26 @@ export default function UserStoryCard({
               <div 
                 className="flex items-center gap-1 text-primary bg-primary/5 px-2 py-0.5 rounded-lg border border-primary/20 hover:bg-primary/10 transition-colors cursor-pointer"
                 title={`${comments.length} bình luận (bấm để xem & gửi bình luận)`}
-                onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, defaultTab: 'comments' }); }}
+                onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments, defaultTab: 'comments' }); }}
               >
                 <span className="material-symbols-outlined text-[14px]">forum</span>
                 <span className="text-[10px] font-bold">{comments.length}</span>
+              </div>
+
+              {/* Media / Tệp đính kèm */}
+              <div
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
+                  attachmentCount > 0
+                    ? "text-amber-700 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20"
+                    : "text-on-surface-variant/65 bg-surface-container border-outline-variant/25 hover:bg-surface-container-high"
+                }`}
+                title={attachmentCount > 0 ? `${attachmentCount} tệp media đính kèm (bấm để xem trực tiếp)` : "Chưa có tệp media đính kèm (bấm để tải lên)"}
+                onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments }); }}
+              >
+                <span className="material-symbols-outlined text-[14px]">
+                  {attachmentCount > 0 ? "perm_media" : "attach_file"}
+                </span>
+                <span className="text-[10px] font-bold">{attachmentCount}</span>
               </div>
 
               {/* Lịch sử hoạt động (Activity Log) - Thu gọn thành icon để không gây nhầm lẫn */}
@@ -411,10 +443,26 @@ export default function UserStoryCard({
           <div 
             className="flex items-center gap-1 text-primary bg-primary/5 px-2 py-0.5 rounded-lg border border-primary/20 hover:bg-primary/10 transition-colors cursor-pointer"
             title={`${comments.length} bình luận`}
-            onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, defaultTab: 'comments' }); }}
+            onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments, defaultTab: 'comments' }); }}
           >
             <span className="material-symbols-outlined text-xs">forum</span>
             <span className="text-xs font-bold">{comments.length}</span>
+          </div>
+
+          {/* Media / Tệp đính kèm */}
+          <div
+            className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
+              attachmentCount > 0
+                ? "text-amber-700 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20"
+                : "text-on-surface-variant/65 bg-surface-container border-outline-variant/25 hover:bg-surface-container-high"
+            }`}
+            title={attachmentCount > 0 ? `${attachmentCount} tệp media đính kèm` : "Chưa có tệp media đính kèm"}
+            onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments }); }}
+          >
+            <span className="material-symbols-outlined text-xs">
+              {attachmentCount > 0 ? "perm_media" : "attach_file"}
+            </span>
+            <span className="text-xs font-bold">{attachmentCount}</span>
           </div>
 
           {/* Nút Planning Poker trực tiếp */}

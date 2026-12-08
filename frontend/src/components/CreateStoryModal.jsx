@@ -86,7 +86,7 @@ export default function CreateStoryModal({
       });
     }
     setTagInput('');
-    setActiveTab(initialData?.defaultTab || initialTab || 'comments');
+    setActiveTab(initialData?.defaultTab || (initialTab === 'attachments' ? 'comments' : initialTab) || 'comments');
   }, [initialData, initialTab, isOpen]);
 
   if (!isOpen) return null;
@@ -326,9 +326,14 @@ export default function CreateStoryModal({
 
           </form>
 
-          {/* US-045: Bình luận Realtime, US-047: Đính kèm & US-064: Lịch sử hoạt động (Activity Log) */}
+          {/* Media & Tệp đính kèm hiển thị trực tiếp trong User Story + Tab Thảo luận / Activity */}
           {isEdit && initialData?.id && (
-            <div className="pt-5 border-t border-outline-variant/20 mt-5">
+            <div className="pt-2 mt-4 space-y-5">
+              <AttachmentSection
+                entityId={initialData.id}
+                entityType="userStory"
+              />
+              <div className="pt-2 border-t border-outline-variant/20">
               {/* Thanh Tab Chuyển đổi */}
               <div className="flex items-center gap-2 border-b border-outline-variant/20 pb-3 mb-4 flex-wrap">
                 <button
@@ -342,19 +347,6 @@ export default function CreateStoryModal({
                 >
                   <span className="material-symbols-outlined text-[16px]">forum</span>
                   <span>Thảo luận ({initialData.comments?.length || 0})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('attachments')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-                    activeTab === 'attachments'
-                      ? 'bg-primary text-white shadow-md shadow-primary/20'
-                      : 'text-on-surface-variant hover:bg-surface-container-high'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">attach_file</span>
-                  <span>Đính kèm tệp</span>
                 </button>
 
                 <button
@@ -383,15 +375,6 @@ export default function CreateStoryModal({
                 </div>
               )}
 
-              {activeTab === 'attachments' && (
-                <div className="animate-in fade-in duration-200">
-                  <AttachmentSection 
-                    entityId={initialData.id} 
-                    entityType="userStory" 
-                  />
-                </div>
-              )}
-
               {activeTab === 'activity' && (
                 <div className="animate-in fade-in duration-200 bg-surface-container-lowest dark:bg-slate-900/60 p-4 rounded-2xl border border-outline-variant/20 shadow-sm">
                   <ActivityLog 
@@ -400,6 +383,7 @@ export default function CreateStoryModal({
                   />
                 </div>
               )}
+              </div>
             </div>
           )}
           

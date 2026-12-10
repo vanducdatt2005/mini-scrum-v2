@@ -122,6 +122,7 @@ app.use('/uploads', async (req, res, next) => {
     }
 
     res.setHeader('Content-Type', att.fileType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(att.fileName)}`);
     return res.sendFile(filePath);
   } catch (err) {
     console.error('Lỗi kiểm tra quyền /uploads:', err);

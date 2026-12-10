@@ -264,6 +264,9 @@ router.post('/comments/upload-attachment', authMiddleware, handleCommentUploadFi
           fileUrl: stored.url ?? null,
           publicId: stored.publicId ?? null,
           resourceType: stored.resourceType ?? null,
+          storageType: stored.storageType ?? null,
+          resourceVersion: stored.version ?? null,
+          fileFormat: stored.format ?? null,
           fileType: f.mimetype,
           fileSize: f.size,
           userId: req.user.userId,
@@ -277,8 +280,11 @@ router.post('/comments/upload-attachment', authMiddleware, handleCommentUploadFi
     res.status(201).json(createdAttachments.length === 1 ? createdAttachments[0] : createdAttachments);
   } catch (error) {
     await Promise.allSettled(savedKeys.map((k) => storage.remove(k)));
-    console.error("Lỗi upload comment attachment:", error);
-    res.status(500).json({ error: error.message || "Lỗi khi tải lên file" });
+    console.error("Lỗi upload comment attachment:", error?.message || error);
+    res.status(error.statusCode || 500).json({
+      code: error.code,
+      error: error.message || "Lỗi khi tải lên file"
+    });
   }
 });
 

@@ -2851,11 +2851,15 @@ app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
           { comment: { taskId: id } }
         ]
       },
-      select: { id: true, fileUrl: true }
+      select: { id: true, fileUrl: true, publicId: true, resourceType: true }
     });
     await prisma.task.delete({ where: { id } });
     if (taskAttachments.length > 0) {
-      await Promise.allSettled(taskAttachments.map((att) => storage.remove(att.fileUrl)));
+      await Promise.allSettled(
+        taskAttachments.map((att) =>
+          storage.remove(att.publicId ? { publicId: att.publicId, resourceType: att.resourceType } : att.fileUrl)
+        )
+      );
     }
     if (taskToDelete?.userStory?.projectId) {
       logActivity({

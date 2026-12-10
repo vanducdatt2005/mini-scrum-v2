@@ -1,7 +1,9 @@
 const localStorageDriver = require('./localStorageDriver');
+const cloudinaryStorageDriver = require('./cloudinaryStorageDriver');
 
 const DRIVERS = {
-  local: localStorageDriver
+  local: localStorageDriver,
+  cloudinary: cloudinaryStorageDriver
 };
 
 function getStorageDriver(driverName = process.env.STORAGE_DRIVER || 'local') {
@@ -23,4 +25,3 @@ module.exports = {
   getFilePath: (...args) => defaultDriver.getFilePath(...args),
   getStorageDriver
 };
-

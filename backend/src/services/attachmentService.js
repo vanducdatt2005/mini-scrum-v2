@@ -144,8 +144,21 @@ function validateAttachmentFile({ originalname, mimetype, size } = {}) {
 
 function enrichAttachment(attachment) {
   if (!attachment) return attachment;
+  let fileUrl = attachment.fileUrl;
+  if (!fileUrl && attachment.publicId) {
+    try {
+      const storage = require('../storage');
+      fileUrl = storage.getUrl({
+        publicId: attachment.publicId,
+        resourceType: attachment.resourceType
+      });
+    } catch {
+      fileUrl = null;
+    }
+  }
   return {
     ...attachment,
+    fileUrl,
     mediaKind: classifyMediaKind(attachment.fileType, attachment.fileName)
   };
 }

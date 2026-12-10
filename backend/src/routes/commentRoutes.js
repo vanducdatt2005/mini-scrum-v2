@@ -10,8 +10,17 @@ const storage = require('../storage');
 const {
   MAX_ATTACHMENT_SIZE_BYTES,
   MAX_ATTACHMENT_SIZE_MB,
-  validateAttachmentFile
+  validateAttachmentFile,
+  enrichAttachment
 } = require('../services/attachmentService');
+
+function enrichCommentAttachments(comment) {
+  if (!comment || !Array.isArray(comment.attachments)) return comment;
+  return {
+    ...comment,
+    attachments: comment.attachments.map(enrichAttachment)
+  };
+}
 const { 
   extractMentionedUserIds, 
   sendMentionNotifications, 
@@ -248,11 +257,13 @@ router.post('/comments/upload-attachment', authMiddleware, handleCommentUploadFi
     const createdAttachments = [];
     for (const f of files) {
       const stored = await storage.save(f);
-      savedKeys.push(stored.key);
+      savedKeys.push(stored.publicId ? { publicId: stored.publicId, resourceType: stored.resourceType } : stored.key);
       const att = await prisma.attachment.create({
         data: {
           fileName: f.originalname,
-          fileUrl: storage.getUrl(stored.key),
+          fileUrl: stored.url ?? null,
+          publicId: stored.publicId ?? null,
+          resourceType: stored.resourceType ?? null,
           fileType: f.mimetype,
           fileSize: f.size,
           userId: req.user.userId,
@@ -260,7 +271,7 @@ router.post('/comments/upload-attachment', authMiddleware, handleCommentUploadFi
           userStoryId: userStoryId ? String(userStoryId) : null
         }
       });
-      createdAttachments.push(att);
+      createdAttachments.push(enrichAttachment(att));
     }
 
     res.status(201).json(createdAttachments.length === 1 ? createdAttachments[0] : createdAttachments);
@@ -326,10 +337,10 @@ const getTaskCommentsHandler = async (req, res) => {
     }
 
     if (req.query.paginate === 'true' || req.query.cursor) {
-      return res.json({ comments, nextCursor });
+      return res.json({ comments: comments.map(enrichCommentAttachments), nextCursor });
     }
 
-    res.json(comments);
+    res.json(comments.map(enrichCommentAttachments));
   } catch (error) {
     console.error("Lỗi lấy comment Task:", error);
     res.status(500).json({ error: error.message });
@@ -454,7 +465,7 @@ const createTaskCommentHandler = async (req, res) => {
       }
     });
 
-    res.status(201).json(comment);
+    res.status(201).json(enrichCommentAttachments(comment));
   } catch (error) {
     console.error("Lỗi tạo comment Task:", error);
     res.status(500).json({ error: error.message });
@@ -519,10 +530,10 @@ router.get('/userstory/:storyId/comments', optionalAuth, async (req, res) => {
     }
 
     if (req.query.paginate === 'true' || req.query.cursor) {
-      return res.json({ comments, nextCursor });
+      return res.json({ comments: comments.map(enrichCommentAttachments), nextCursor });
     }
 
-    res.json(comments);
+    res.json(comments.map(enrichCommentAttachments));
   } catch (error) {
     console.error("Lỗi lấy comment UserStory:", error);
     res.status(500).json({ error: error.message });
@@ -642,7 +653,7 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
       }
     });
 
-    res.status(201).json(comment);
+    res.status(201).json(enrichCommentAttachments(comment));
   } catch (error) {
     console.error("Lỗi tạo comment UserStory:", error);
     res.status(500).json({ error: error.message });
@@ -762,7 +773,7 @@ router.patch('/comments/:id', authMiddleware, async (req, res) => {
       }
     });
 
-    res.json(updatedComment);
+    res.json(enrichCommentAttachments(updatedComment));
   } catch (error) {
     console.error("Lỗi cập nhật comment:", error);
     res.status(500).json({ error: error.message });
@@ -820,14 +831,18 @@ router.delete('/comments/:id', authMiddleware, async (req, res) => {
     // Lấy danh sách file đính kèm trước khi xóa comment để xóa khỏi storage
     const commentAttachments = await prisma.attachment.findMany({
       where: { commentId: id },
-      select: { id: true, fileUrl: true }
+      select: { id: true, fileUrl: true, publicId: true, resourceType: true }
     });
 
     // Xóa comment (quan hệ Cascade trong DB sẽ xóa record attachment liên quan)
     await prisma.comment.delete({ where: { id } });
 
     if (commentAttachments.length > 0) {
-      await Promise.allSettled(commentAttachments.map((att) => storage.remove(att.fileUrl)));
+      await Promise.allSettled(
+        commentAttachments.map((att) =>
+          storage.remove(att.publicId ? { publicId: att.publicId, resourceType: att.resourceType } : att.fileUrl)
+        )
+      );
     }
 
     // Ghi Activity Log

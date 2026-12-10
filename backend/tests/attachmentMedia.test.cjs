@@ -29,6 +29,7 @@ if (fs.existsSync(envPath)) {
     }
   }
 }
+process.env.STORAGE_DRIVER = 'local';
 
 const { PrismaClient } = require('@prisma/client');
 const attachmentRoutes = require('../src/routes/attachmentRoutes');

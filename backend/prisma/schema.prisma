@@ -238,11 +238,13 @@ model Comment {
   @@map("comments")
 }
 model Attachment {
-  id          String    @id @default(cuid())
-  fileName    String
-  fileUrl     String
-  fileSize    Int
-  fileType    String
+  id           String    @id @default(cuid())
+  fileName     String
+  fileUrl      String?
+  publicId     String?   @map("public_id")
+  resourceType String?   @map("resource_type")
+  fileSize     Int
+  fileType     String
   createdAt   DateTime  @default(now())
 
   // Liên kết với Task hoặc User Story tương tự như Comment

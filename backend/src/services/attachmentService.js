@@ -150,7 +150,10 @@ function enrichAttachment(attachment) {
       const storage = require('../storage');
       fileUrl = storage.getUrl({
         publicId: attachment.publicId,
-        resourceType: attachment.resourceType
+        resourceType: attachment.resourceType,
+        storageType: attachment.storageType,
+        version: attachment.resourceVersion,
+        format: attachment.fileFormat
       });
     } catch {
       fileUrl = null;

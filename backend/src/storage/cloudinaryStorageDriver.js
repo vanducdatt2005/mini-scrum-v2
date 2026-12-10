@@ -1,3 +1,4 @@
+const path = require('path');
 const { sanitizeFileName } = require('../services/attachmentService');
 
 const DEFAULT_URL_TTL_SECONDS = 300; // 5 phút
@@ -12,16 +13,28 @@ function inferResourceType(mimetype, originalname) {
   return 'raw';
 }
 
+function buildPublicId(originalname, resourceType) {
+  const rand = Math.random().toString(36).slice(2, 8);
+  const safeName = sanitizeFileName(originalname);
+  const stem = resourceType === 'image' || resourceType === 'video'
+    ? (path.parse(safeName).name || 'file')
+    : safeName;
+  return `mini-scrum/attachments/${Date.now()}-${rand}-${stem}`;
+}
+
 function normalizeTarget(keyOrMeta) {
   if (!keyOrMeta) return null;
   if (typeof keyOrMeta === 'string') {
     const publicId = keyOrMeta.trim();
-    return publicId ? { publicId, resourceType: 'raw' } : null;
+    return publicId ? { publicId, resourceType: 'raw', storageType: 'authenticated' } : null;
   }
   if (typeof keyOrMeta === 'object' && keyOrMeta.publicId) {
     return {
       publicId: String(keyOrMeta.publicId).trim(),
       resourceType: keyOrMeta.resourceType || 'raw',
+      storageType: keyOrMeta.storageType || 'authenticated',
+      version: keyOrMeta.version ?? keyOrMeta.resourceVersion ?? null,
+      format: keyOrMeta.format ?? keyOrMeta.fileFormat ?? null,
       expiresInSeconds: keyOrMeta.expiresInSeconds
     };
   }
@@ -48,9 +61,7 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
 
     const cloudinary = resolveSdk();
     const resourceType = inferResourceType(file.mimetype, file.originalname);
-    const rand = Math.random().toString(36).slice(2, 8);
-    const safeName = sanitizeFileName(file.originalname);
-    const publicId = `mini-scrum/attachments/${Date.now()}-${rand}-${safeName}`;
+    const publicId = buildPublicId(file.originalname, resourceType);
 
     const uploadOptions = {
       public_id: publicId,
@@ -60,16 +71,25 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
     };
 
     let result;
-    if (file.buffer) {
-      result = await new Promise((resolve, reject) => {
-        const stream = cloudinary.uploader.upload_stream(uploadOptions, (err, res) => {
-          if (err) return reject(err);
-          resolve(res);
+    try {
+      if (file.buffer) {
+        result = await new Promise((resolve, reject) => {
+          const stream = cloudinary.uploader.upload_stream(uploadOptions, (err, res) => {
+            if (err) return reject(err);
+            resolve(res);
+          });
+          stream.end(file.buffer);
         });
-        stream.end(file.buffer);
-      });
-    } else {
-      result = await cloudinary.uploader.upload(file.path, uploadOptions);
+      } else {
+        result = await cloudinary.uploader.upload(file.path, uploadOptions);
+      }
+    } catch (err) {
+      const safeMsg = err?.message || 'Lỗi không xác định khi tải tệp lên Cloudinary';
+      console.error('[Storage:cloudinary] Upload thất bại:', safeMsg);
+      const uploadErr = new Error('Không thể lưu tệp lên hệ thống lưu trữ Cloudinary');
+      uploadErr.statusCode = 502;
+      uploadErr.code = 'STORAGE_UPLOAD_FAILED';
+      throw uploadErr;
     }
 
     const finalPublicId = result?.public_id || publicId;
@@ -79,6 +99,9 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
       key: finalPublicId,
       publicId: finalPublicId,
       resourceType: finalResourceType,
+      storageType: result?.type || 'authenticated',
+      version: result?.version != null ? String(result.version) : null,
+      format: result?.format || null,
       url: null
     };
   }
@@ -93,13 +116,23 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
     const ttl = Number(target.expiresInSeconds) || defaultTtl;
     const expiresAt = Math.floor(Date.now() / 1000) + ttl;
 
-    return cloudinary.url(target.publicId, {
+    const urlOptions = {
       resource_type: target.resourceType,
-      type: 'authenticated',
+      type: target.storageType || 'authenticated',
       sign_url: true,
       secure: true,
       expires_at: expiresAt
-    });
+    };
+
+    if (target.version) {
+      urlOptions.version = target.version;
+    }
+
+    if ((target.resourceType === 'image' || target.resourceType === 'video') && target.format) {
+      urlOptions.format = target.format;
+    }
+
+    return cloudinary.url(target.publicId, urlOptions);
   }
 
   async function remove(keyOrMeta) {
@@ -110,7 +143,7 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
       const cloudinary = resolveSdk();
       const res = await cloudinary.uploader.destroy(target.publicId, {
         resource_type: target.resourceType,
-        type: 'authenticated',
+        type: target.storageType || 'authenticated',
         invalidate: true
       });
       return res?.result === 'ok' || res?.result === 'not found';
@@ -139,4 +172,3 @@ module.exports = {
   ...defaultDriver,
   createCloudinaryDriver
 };
-

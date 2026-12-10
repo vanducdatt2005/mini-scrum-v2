@@ -204,6 +204,9 @@ router.post('/upload', authMiddleware, handleMulterSingle, async (req, res) => {
         fileUrl: savedFile.url ?? null,
         publicId: savedFile.publicId ?? null,
         resourceType: savedFile.resourceType ?? null,
+        storageType: savedFile.storageType ?? null,
+        resourceVersion: savedFile.version ?? null,
+        fileFormat: savedFile.format ?? null,
         fileType: req.file.mimetype,
         fileSize: req.file.size,
         userId,
@@ -235,8 +238,11 @@ router.post('/upload', authMiddleware, handleMulterSingle, async (req, res) => {
     if (savedFile) {
       await storage.remove(savedFile.publicId ? { publicId: savedFile.publicId, resourceType: savedFile.resourceType } : savedFile.key);
     }
-    console.error('Lỗi upload attachment:', error);
-    return res.status(500).json({ error: 'Lỗi máy chủ khi lưu tệp đính kèm' });
+    console.error('Lỗi upload attachment:', error?.message || error);
+    return res.status(error.statusCode || 500).json({
+      code: error.code,
+      error: error.message || 'Lỗi máy chủ khi lưu tệp đính kèm'
+    });
   }
 });
 
@@ -264,7 +270,10 @@ router.get('/:id/download', authMiddleware, async (req, res) => {
     if (att.publicId) {
       const signedUrl = storage.getUrl({
         publicId: att.publicId,
-        resourceType: att.resourceType
+        resourceType: att.resourceType,
+        storageType: att.storageType,
+        version: att.resourceVersion,
+        format: att.fileFormat
       });
       return res.redirect(signedUrl);
     }
@@ -306,7 +315,9 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 
     await prisma.attachment.delete({ where: { id: att.id } });
     await storage.remove(
-      att.publicId ? { publicId: att.publicId, resourceType: att.resourceType } : att.fileUrl
+      att.publicId
+        ? { publicId: att.publicId, resourceType: att.resourceType, storageType: att.storageType }
+        : att.fileUrl
     );
 
     if (att.taskId || att.userStoryId) {

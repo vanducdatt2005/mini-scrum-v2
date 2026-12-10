@@ -8,6 +8,7 @@ const storage = require('../storage');
 const {
   MAX_ATTACHMENT_SIZE_BYTES,
   MAX_ATTACHMENT_SIZE_MB,
+  normalizeFileName,
   validateAttachmentFile,
   enrichAttachment
 } = require('../services/attachmentService');
@@ -91,6 +92,7 @@ const upload = multer({
     fileSize: MAX_ATTACHMENT_SIZE_BYTES
   },
   fileFilter: (req, file, cb) => {
+    file.originalname = normalizeFileName(file.originalname);
     const validation = validateAttachmentFile({
       originalname: file.originalname,
       mimetype: file.mimetype
@@ -172,6 +174,8 @@ router.post('/upload', authMiddleware, handleMulterSingle, async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: 'Không có tệp được gửi lên' });
     }
+
+    req.file.originalname = normalizeFileName(req.file.originalname);
 
     const postValidation = validateAttachmentFile({
       originalname: req.file.originalname,

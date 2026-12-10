@@ -44,10 +44,27 @@ const ALLOWED_MEDIA_MIME_TYPES = new Set([
 ]);
 
 /**
+ * Khôi phục tên file UTF-8 nếu multer đọc nhầm theo latin1.
+ * Chỉ chuyển đổi nếu mọi ký tự nằm trong dải latin1 và kết quả UTF-8 không chứa U+FFFD.
+ */
+function normalizeFileName(name) {
+  const raw = String(name || '').replace(/\0/g, '');
+  if (!raw) return 'file';
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw.charCodeAt(i) > 0xff) {
+      return raw;
+    }
+  }
+  const decoded = Buffer.from(raw, 'latin1').toString('utf8');
+  return decoded.includes('\uFFFD') ? raw : decoded;
+}
+
+/**
  * Chuẩn hóa tên file gốc để tránh ký tự đặc biệt / path traversal khi lưu trữ.
  */
 function sanitizeFileName(originalName) {
-  const normalizedSlashes = String(originalName || 'media')
+  const normalizedName = normalizeFileName(originalName || 'media');
+  const normalizedSlashes = normalizedName
     .replace(/\0/g, '')
     .replace(/[\\/]+/g, '/');
   const base = path.basename(normalizedSlashes).trim();
@@ -172,6 +189,7 @@ module.exports = {
   ALLOWED_EXTENSIONS_BY_KIND,
   ALLOWED_MEDIA_EXTENSIONS,
   ALLOWED_MEDIA_MIME_TYPES,
+  normalizeFileName,
   sanitizeFileName,
   classifyMediaKind,
   validateAttachmentFile,

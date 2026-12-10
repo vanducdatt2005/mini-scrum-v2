@@ -24,12 +24,28 @@ const { PrismaClient } = require('@prisma/client');
 const attachmentRoutes = require('../src/routes/attachmentRoutes');
 const commentRoutes = require('../src/routes/commentRoutes');
 const storage = require('../src/storage');
-const { MAX_ATTACHMENT_SIZE_BYTES, sanitizeFileName } = require('../src/services/attachmentService');
+const { MAX_ATTACHMENT_SIZE_BYTES, normalizeFileName, sanitizeFileName } = require('../src/services/attachmentService');
 
 test('Storage & Sanitization Unit: STORAGE_DRIVER mặc định local và chống path traversal', async () => {
   assert.equal(storage.driverName, 'local');
   assert.equal(sanitizeFileName('..\\..\\..\\secret/../../evil.txt'), 'evil.txt');
   assert.equal(await storage.getFilePath('../../package.json'), null);
+});
+
+test('Vietnamese Filename Unit: normalizeFileName & sanitizeFileName cho vịt.jpg, Báo cáo tuần.docx, ASCII', () => {
+  const garbledVit = Buffer.from('vịt.jpg', 'utf8').toString('latin1');
+  const garbledBaoCao = Buffer.from('Báo cáo tuần.docx', 'utf8').toString('latin1');
+
+  assert.equal(normalizeFileName(garbledVit), 'vịt.jpg');
+  assert.equal(normalizeFileName('vịt.jpg'), 'vịt.jpg');
+  assert.equal(normalizeFileName(garbledBaoCao), 'Báo cáo tuần.docx');
+  assert.equal(normalizeFileName('Báo cáo tuần.docx'), 'Báo cáo tuần.docx');
+  assert.equal(normalizeFileName('report-2026_v1.pdf'), 'report-2026_v1.pdf');
+
+  // Key lưu trữ ASCII an toàn (bỏ dấu, thay khoảng trắng bằng '-', chống path traversal)
+  assert.equal(sanitizeFileName(garbledVit), 'vit.jpg');
+  assert.equal(sanitizeFileName(garbledBaoCao), 'Bao-cao-tuan.docx');
+  assert.equal(sanitizeFileName('report-2026_v1.pdf'), 'report-2026_v1.pdf');
 });
 
 test('SCRUM-111 Integration: quyền (403), quá 10MB (400), loại file sai (400), xóa comment thì xóa file', async (t) => {
@@ -215,4 +231,28 @@ test('SCRUM-111 Integration: quyền (403), quá 10MB (400), loại file sai (40
   });
   assert.equal(deleteCommentRes.status, 200);
   assert.equal(fs.existsSync(storedPath), false);
+
+  // 6. Upload tên tiếng Việt "vịt.jpg" qua multer -> lưu DB giữ nguyên tiếng Việt, key ASCII, download có filename*
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const vnForm = new FormData();
+  vnForm.append('taskId', task.id);
+  vnForm.append('files', new Blob([pngBytes], { type: 'image/jpeg' }), 'vịt.jpg');
+
+  const vnUploadRes = await fetch(`${apiBase}/comments/upload-attachment`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${memberToken}` },
+    body: vnForm
+  });
+  assert.equal(vnUploadRes.status, 201);
+  const vnUploaded = await vnUploadRes.json();
+  assert.equal(vnUploaded.fileName, 'vịt.jpg');
+  assert.ok(vnUploaded.fileUrl.endsWith('-vit.jpg'));
+  createdFilePaths.push(path.join(uploadDir, path.basename(vnUploaded.fileUrl)));
+
+  const vnDownloadRes = await fetch(`${apiBase}/attachments/${vnUploaded.id}/download`, {
+    headers: { Authorization: `Bearer ${memberToken}` }
+  });
+  assert.equal(vnDownloadRes.status, 200);
+  const contentDisp = vnDownloadRes.headers.get('content-disposition') || '';
+  assert.ok(contentDisp.includes(`filename*=UTF-8''${encodeURIComponent('vịt.jpg')}`));
 });

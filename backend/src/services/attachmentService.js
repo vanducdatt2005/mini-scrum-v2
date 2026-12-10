@@ -7,7 +7,9 @@ const ALLOWED_EXTENSIONS_BY_KIND = {
   image: ['.jpg', '.jpeg', '.png', '.gif', '.webp'],
   video: ['.mp4', '.webm', '.mov'],
   audio: ['.mp3', '.wav', '.ogg', '.m4a'],
-  pdf: ['.pdf']
+  pdf: ['.pdf'],
+  document: ['.docx', '.xlsx', '.txt'],
+  archive: ['.zip']
 };
 
 const ALLOWED_MEDIA_EXTENSIONS = new Set(
@@ -32,14 +34,23 @@ const ALLOWED_MEDIA_MIME_TYPES = new Set([
   'audio/ogg',
   'audio/mp4',
   'audio/x-m4a',
-  'application/pdf'
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/zip',
+  'application/x-zip-compressed',
+  'multipart/x-zip',
+  'text/plain'
 ]);
 
 /**
  * Chuẩn hóa tên file gốc để tránh ký tự đặc biệt / path traversal khi lưu trữ.
  */
 function sanitizeFileName(originalName) {
-  const base = path.basename(String(originalName || 'media')).trim();
+  const normalizedSlashes = String(originalName || 'media')
+    .replace(/\0/g, '')
+    .replace(/[\\/]+/g, '/');
+  const base = path.basename(normalizedSlashes).trim();
   const rawExt = path.extname(base);
   const ext = rawExt.toLowerCase();
   const nameWithoutExt = path.basename(base, rawExt);
@@ -91,7 +102,7 @@ function validateAttachmentFile({ originalname, mimetype, size } = {}) {
       valid: false,
       status: 400,
       code: 'INVALID_FILE_TYPE',
-      error: 'Định dạng tệp không được hỗ trợ. Vui lòng chọn ảnh (JPG, PNG, GIF, WEBP), video (MP4, WEBM, MOV), audio (MP3, WAV, OGG, M4A) hoặc PDF.'
+      error: 'Định dạng tệp không được hỗ trợ. Vui lòng chọn ảnh, video, audio, PDF, DOCX, XLSX, ZIP hoặc TXT.'
     };
   }
 
@@ -118,7 +129,7 @@ function validateAttachmentFile({ originalname, mimetype, size } = {}) {
     if (size > MAX_ATTACHMENT_SIZE_BYTES) {
       return {
         valid: false,
-        status: 413,
+        status: 400,
         code: 'FILE_TOO_LARGE',
         error: `Dung lượng tệp vượt quá giới hạn cho phép (tối đa ${MAX_ATTACHMENT_SIZE_MB} MB).`
       };
@@ -133,8 +144,21 @@ function validateAttachmentFile({ originalname, mimetype, size } = {}) {
 
 function enrichAttachment(attachment) {
   if (!attachment) return attachment;
+  let fileUrl = attachment.fileUrl;
+  if (!fileUrl && attachment.publicId) {
+    try {
+      const storage = require('../storage');
+      fileUrl = storage.getUrl({
+        publicId: attachment.publicId,
+        resourceType: attachment.resourceType
+      });
+    } catch {
+      fileUrl = null;
+    }
+  }
   return {
     ...attachment,
+    fileUrl,
     mediaKind: classifyMediaKind(attachment.fileType, attachment.fileName)
   };
 }

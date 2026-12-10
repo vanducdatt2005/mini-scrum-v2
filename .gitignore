@@ -23,3 +23,7 @@ coverage/
 # Local SQLite database
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
+
+# Uploaded files
+backend/uploads/*
+!backend/uploads/.gitkeep

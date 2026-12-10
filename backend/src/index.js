@@ -13,6 +13,7 @@ const path = require('path');
 // ... các import khác
 const commentRoutes = require('./routes/commentRoutes');
 const attachmentRoutes = require('./routes/attachmentRoutes');
+const storage = require('./storage');
 const sprintCeremonyRoutes = require('./routes/sprintCeremonyRoutes');
 const sprintSummaryRoutes = require('./routes/sprintSummaryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
@@ -70,7 +71,63 @@ app.use(cors({
 //}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', async (req, res, next) => {
+  try {
+    const fileName = path.basename(req.path || '');
+    if (!fileName || fileName === '.' || fileName === '..') {
+      return res.status(400).json({ error: 'Tên tệp không hợp lệ' });
+    }
+
+    const att = await prisma.attachment.findFirst({
+      where: { fileUrl: `/uploads/${fileName}` },
+      select: { id: true, fileName: true, fileType: true, fileUrl: true, userId: true, userStoryId: true, taskId: true, commentId: true }
+    });
+
+    // Không phải attachment (ví dụ avatar) -> cho static middleware xử lý
+    if (!att) {
+      return next();
+    }
+
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) {
+      return res.status(401).json({ error: 'Không có token xác thực' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET || 'mini_scrum_secret');
+    } catch {
+      return res.status(401).json({ error: 'Token không hợp lệ hoặc đã hết hạn' });
+    }
+
+    const userId = decoded.userId || decoded.id;
+    if (att.userStoryId || att.taskId || att.commentId) {
+      const access = await attachmentRoutes.verifyEntityMembership({
+        userStoryId: att.userStoryId,
+        taskId: att.taskId,
+        commentId: att.commentId,
+        userId,
+        systemRole: decoded.role
+      });
+      if (access.error) {
+        return res.status(access.status).json({ error: access.error });
+      }
+    } else if (att.userId !== userId && decoded.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Bạn không có quyền truy cập tệp đính kèm này' });
+    }
+
+    const filePath = await storage.getFilePath(att.fileUrl);
+    if (!filePath) {
+      return res.status(404).json({ error: 'Tệp đính kèm không tồn tại trên hệ thống lưu trữ' });
+    }
+
+    res.setHeader('Content-Type', att.fileType || 'application/octet-stream');
+    return res.sendFile(filePath);
+  } catch (err) {
+    console.error('Lỗi kiểm tra quyền /uploads:', err);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi truy cập tệp đính kèm' });
+  }
+}, express.static(path.join(__dirname, '../uploads')));
 
 // Đăng ký API
 app.use('/api', commentRoutes);
@@ -2787,7 +2844,23 @@ app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
       where: { id },
       include: { userStory: { select: { projectId: true } } }
     });
+    const taskAttachments = await prisma.attachment.findMany({
+      where: {
+        OR: [
+          { taskId: id },
+          { comment: { taskId: id } }
+        ]
+      },
+      select: { id: true, fileUrl: true, publicId: true, resourceType: true }
+    });
     await prisma.task.delete({ where: { id } });
+    if (taskAttachments.length > 0) {
+      await Promise.allSettled(
+        taskAttachments.map((att) =>
+          storage.remove(att.publicId ? { publicId: att.publicId, resourceType: att.resourceType } : att.fileUrl)
+        )
+      );
+    }
     if (taskToDelete?.userStory?.projectId) {
       logActivity({
         projectId: taskToDelete.userStory.projectId,

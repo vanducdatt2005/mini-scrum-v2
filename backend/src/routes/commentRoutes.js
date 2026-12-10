@@ -5,9 +5,22 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const { getIO } = require('../socket');
+const storage = require('../storage');
+const {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  MAX_ATTACHMENT_SIZE_MB,
+  validateAttachmentFile,
+  enrichAttachment
+} = require('../services/attachmentService');
+
+function enrichCommentAttachments(comment) {
+  if (!comment || !Array.isArray(comment.attachments)) return comment;
+  return {
+    ...comment,
+    attachments: comment.attachments.map(enrichAttachment)
+  };
+}
 const { 
   extractMentionedUserIds, 
   sendMentionNotifications, 
@@ -17,25 +30,39 @@ const {
 // ============================================================
 // CẤU HÌNH MULTER CHO ĐÍNH KÈM FILE TRONG BÌNH LUẬN
 // ============================================================
-const uploadDir = path.join(__dirname, '../../uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const cleanName = file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '_');
-    cb(null, `${Date.now()}-${Math.random().toString(36).substring(2, 8)}-${cleanName}`);
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES },
+  fileFilter: (req, file, cb) => {
+    const validation = validateAttachmentFile({
+      originalname: file.originalname,
+      mimetype: file.mimetype
+    });
+    if (!validation.valid) {
+      const err = new Error(validation.error);
+      err.code = validation.code;
+      err.statusCode = validation.status;
+      return cb(err, false);
+    }
+    return cb(null, true);
   }
 });
 
-const upload = multer({
-  storage,
-  limits: { fileSize: 25 * 1024 * 1024 } // 25MB
-});
+function handleCommentUploadFiles(req, res, next) {
+  upload.array('files', 5)(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        code: 'FILE_TOO_LARGE',
+        error: `Dung lượng tệp vượt quá giới hạn cho phép (tối đa ${MAX_ATTACHMENT_SIZE_MB} MB).`
+      });
+    }
+    return res.status(err.statusCode || 400).json({
+      code: err.code || 'UPLOAD_VALIDATION_ERROR',
+      error: err.message || 'Tệp tải lên không hợp lệ.'
+    });
+  });
+}
 
 // ============================================================
 // AUTH MIDDLEWARE
@@ -186,29 +213,70 @@ async function checkStoryMembership(userId, storyId) {
 // ============================================================
 // 1. UPLOAD FILE ĐÍNH KÈM BÌNH LUẬN
 // ============================================================
-router.post('/comments/upload-attachment', authMiddleware, upload.array('files', 5), async (req, res) => {
+router.post('/comments/upload-attachment', authMiddleware, handleCommentUploadFiles, async (req, res) => {
+  const savedKeys = [];
   try {
     const files = req.files || (req.file ? [req.file] : []);
     if (!files || files.length === 0) {
       return res.status(400).json({ error: "Không có file nào được tải lên" });
     }
 
+    const { taskId, userStoryId } = req.body || {};
+    if (taskId) {
+      const check = await checkTaskMembership(req.user.userId, String(taskId));
+      if (!check) {
+        return res.status(404).json({ error: "Không tìm thấy Task" });
+      }
+      if (!check.isMember && req.user.role !== 'ADMIN') {
+        return res.status(403).json({ error: "Bạn không có quyền tải tệp lên Task này" });
+      }
+    } else if (userStoryId) {
+      const check = await checkStoryMembership(req.user.userId, String(userStoryId));
+      if (!check) {
+        return res.status(404).json({ error: "Không tìm thấy User Story" });
+      }
+      if (!check.isMember && req.user.role !== 'ADMIN') {
+        return res.status(403).json({ error: "Bạn không có quyền tải tệp lên User Story này" });
+      }
+    }
+
+    for (const f of files) {
+      const postValidation = validateAttachmentFile({
+        originalname: f.originalname,
+        mimetype: f.mimetype,
+        size: f.size
+      });
+      if (!postValidation.valid) {
+        return res.status(postValidation.status).json({
+          code: postValidation.code,
+          error: postValidation.error
+        });
+      }
+    }
+
     const createdAttachments = [];
     for (const f of files) {
+      const stored = await storage.save(f);
+      savedKeys.push(stored.publicId ? { publicId: stored.publicId, resourceType: stored.resourceType } : stored.key);
       const att = await prisma.attachment.create({
         data: {
           fileName: f.originalname,
-          fileUrl: `/uploads/${f.filename}`,
+          fileUrl: stored.url ?? null,
+          publicId: stored.publicId ?? null,
+          resourceType: stored.resourceType ?? null,
           fileType: f.mimetype,
           fileSize: f.size,
-          userId: req.user.userId
+          userId: req.user.userId,
+          taskId: taskId ? String(taskId) : null,
+          userStoryId: userStoryId ? String(userStoryId) : null
         }
       });
-      createdAttachments.push(att);
+      createdAttachments.push(enrichAttachment(att));
     }
 
     res.status(201).json(createdAttachments.length === 1 ? createdAttachments[0] : createdAttachments);
   } catch (error) {
+    await Promise.allSettled(savedKeys.map((k) => storage.remove(k)));
     console.error("Lỗi upload comment attachment:", error);
     res.status(500).json({ error: error.message || "Lỗi khi tải lên file" });
   }
@@ -269,10 +337,10 @@ const getTaskCommentsHandler = async (req, res) => {
     }
 
     if (req.query.paginate === 'true' || req.query.cursor) {
-      return res.json({ comments, nextCursor });
+      return res.json({ comments: comments.map(enrichCommentAttachments), nextCursor });
     }
 
-    res.json(comments);
+    res.json(comments.map(enrichCommentAttachments));
   } catch (error) {
     console.error("Lỗi lấy comment Task:", error);
     res.status(500).json({ error: error.message });
@@ -397,7 +465,7 @@ const createTaskCommentHandler = async (req, res) => {
       }
     });
 
-    res.status(201).json(comment);
+    res.status(201).json(enrichCommentAttachments(comment));
   } catch (error) {
     console.error("Lỗi tạo comment Task:", error);
     res.status(500).json({ error: error.message });
@@ -462,10 +530,10 @@ router.get('/userstory/:storyId/comments', optionalAuth, async (req, res) => {
     }
 
     if (req.query.paginate === 'true' || req.query.cursor) {
-      return res.json({ comments, nextCursor });
+      return res.json({ comments: comments.map(enrichCommentAttachments), nextCursor });
     }
 
-    res.json(comments);
+    res.json(comments.map(enrichCommentAttachments));
   } catch (error) {
     console.error("Lỗi lấy comment UserStory:", error);
     res.status(500).json({ error: error.message });
@@ -585,7 +653,7 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
       }
     });
 
-    res.status(201).json(comment);
+    res.status(201).json(enrichCommentAttachments(comment));
   } catch (error) {
     console.error("Lỗi tạo comment UserStory:", error);
     res.status(500).json({ error: error.message });
@@ -705,7 +773,7 @@ router.patch('/comments/:id', authMiddleware, async (req, res) => {
       }
     });
 
-    res.json(updatedComment);
+    res.json(enrichCommentAttachments(updatedComment));
   } catch (error) {
     console.error("Lỗi cập nhật comment:", error);
     res.status(500).json({ error: error.message });
@@ -760,8 +828,22 @@ router.delete('/comments/:id', authMiddleware, async (req, res) => {
       return res.status(403).json({ error: "Bạn không có quyền xóa bình luận này! Chỉ tác giả hoặc Quản lý dự án mới có quyền." });
     }
 
-    // Xóa comment (quan hệ Cascade trong DB sẽ xóa file attachment liên quan)
+    // Lấy danh sách file đính kèm trước khi xóa comment để xóa khỏi storage
+    const commentAttachments = await prisma.attachment.findMany({
+      where: { commentId: id },
+      select: { id: true, fileUrl: true, publicId: true, resourceType: true }
+    });
+
+    // Xóa comment (quan hệ Cascade trong DB sẽ xóa record attachment liên quan)
     await prisma.comment.delete({ where: { id } });
+
+    if (commentAttachments.length > 0) {
+      await Promise.allSettled(
+        commentAttachments.map((att) =>
+          storage.remove(att.publicId ? { publicId: att.publicId, resourceType: att.resourceType } : att.fileUrl)
+        )
+      );
+    }
 
     // Ghi Activity Log
     recordActivity({

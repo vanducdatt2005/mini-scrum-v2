@@ -4,7 +4,7 @@
  * Kiểm chứng:
  * 1. Unit tests: validateAttachmentFile (định dạng hợp lệ, sai định dạng, file rỗng, vượt > 10MB), classifyMediaKind, sanitizeFileName
  * 2. AC1: Member upload ảnh PNG hợp lệ lên User Story -> 201, lưu file vật lý vào /uploads, gắn userStoryId, GET trả về kèm mediaKind === 'image'
- * 3. AC2: Upload sai định dạng (.exe / .js) -> 400 INVALID_FILE_TYPE; upload vượt quá 10 MB -> 413 FILE_TOO_LARGE; dữ liệu User Story & danh sách media cũ không bị hỏng
+ * 3. AC2: Upload sai định dạng (.exe / .js) -> 400 INVALID_FILE_TYPE; upload vượt quá 10 MB -> 400 FILE_TOO_LARGE; dữ liệu User Story & danh sách media cũ không bị hỏng
  * 4. AC3: Xóa tệp media đính kèm -> 200, xóa record DB, xóa file vật lý trong /uploads, danh sách GET cập nhật còn lại 0, ghi activity ATTACHMENT_REMOVED
  * 5. Phân quyền: Outsider không thuộc dự án nhận 403
  */
@@ -29,6 +29,7 @@ if (fs.existsSync(envPath)) {
     }
   }
 }
+process.env.STORAGE_DRIVER = 'local';
 
 const { PrismaClient } = require('@prisma/client');
 const attachmentRoutes = require('../src/routes/attachmentRoutes');
@@ -74,7 +75,7 @@ test('Media Attachment Unit: validateAttachmentFile, classifyMediaKind, sanitize
     size: MAX_ATTACHMENT_SIZE_BYTES + 1
   });
   assert.equal(tooLarge.valid, false);
-  assert.equal(tooLarge.status, 413);
+  assert.equal(tooLarge.status, 400);
   assert.equal(tooLarge.code, 'FILE_TOO_LARGE');
 
   // File rỗng 0 bytes (AC2)
@@ -210,7 +211,7 @@ test('Media Attachment Integration: AC1, AC2, AC3 trên User Story', async (t) =
   const invalidTypeBody = await invalidTypeRes.json();
   assert.equal(invalidTypeBody.code, 'INVALID_FILE_TYPE');
 
-  // AC2 (2): Upload quá dung lượng (> 10 MB) -> 413 FILE_TOO_LARGE
+  // AC2 (2): Upload quá dung lượng (> 10 MB) -> 400 FILE_TOO_LARGE
   const oversizeBuf = Buffer.alloc(MAX_ATTACHMENT_SIZE_BYTES + 1024, 0x61);
   const oversizeForm = new FormData();
   oversizeForm.append('userStoryId', story.id);
@@ -221,7 +222,7 @@ test('Media Attachment Integration: AC1, AC2, AC3 trên User Story', async (t) =
     headers: { Authorization: `Bearer ${memberToken}` },
     body: oversizeForm
   });
-  assert.equal(oversizeRes.status, 413);
+  assert.equal(oversizeRes.status, 400);
   const oversizeBody = await oversizeRes.json();
   assert.equal(oversizeBody.code, 'FILE_TOO_LARGE');
 

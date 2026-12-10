@@ -7,6 +7,7 @@ import {
   updateComment,
   deleteComment,
   uploadCommentAttachment,
+  resolveFileUrl,
   getProjectMembers,
   getAvatarUrl
 } from '../services/api';
@@ -701,21 +702,22 @@ export default function CommentSection({
                   <div className="mt-2.5 pt-2 border-t border-outline-variant/15 flex flex-wrap gap-2">
                     {attachments.map((att) => {
                       const isImg = att.fileType && att.fileType.startsWith('image/');
+                      const fullUrl = resolveFileUrl(att.fileUrl);
                       return (
                         <div 
                           key={att.id}
                           className="group/att flex items-center gap-2 p-1.5 pr-2.5 bg-surface-container-lowest dark:bg-slate-900 rounded-xl border border-outline-variant/30 hover:border-primary/50 transition-all text-xs"
                         >
                           {isImg ? (
-                            <a href={att.fileUrl} target="_blank" rel="noreferrer" className="block w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20">
-                              <img src={att.fileUrl} alt={att.fileName} className="w-full h-full object-cover group-hover/att:scale-105 transition-transform" />
+                            <a href={fullUrl} target="_blank" rel="noreferrer" className="block w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20">
+                              <img src={fullUrl} alt={att.fileName} className="w-full h-full object-cover group-hover/att:scale-105 transition-transform" />
                             </a>
                           ) : (
                             <span className="material-symbols-outlined text-[18px] text-primary">description</span>
                           )}
 
                           <a 
-                            href={att.fileUrl} 
+                            href={fullUrl} 
                             target="_blank" 
                             rel="noreferrer" 
                             download 
@@ -726,7 +728,7 @@ export default function CommentSection({
                           </a>
 
                           <a 
-                            href={att.fileUrl} 
+                            href={fullUrl} 
                             target="_blank" 
                             rel="noreferrer" 
                             download

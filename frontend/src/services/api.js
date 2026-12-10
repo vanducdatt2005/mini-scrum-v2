@@ -127,16 +127,20 @@ export const updateUserProfile = (formData) => api.patch('/user/profile', formDa
 });
 export const changePassword = (data) => api.post('/user/change-password', data);
 
-// AVATAR HELPER
+// FILE & AVATAR URL HELPER
+export const resolveFileUrl = (fileUrl) => {
+  if (!fileUrl) return '';
+  if (/^(https?:|data:|blob:)/i.test(fileUrl)) {
+    return fileUrl;
+  }
+  const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
+  const normalizedPath = fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`;
+  return baseUrl ? `${baseUrl}${normalizedPath}` : normalizedPath;
+};
+
 export const getAvatarUrl = (avatarPath) => {
   if (!avatarPath) return null;
-  if (avatarPath.startsWith('http://') || avatarPath.startsWith('https://') || avatarPath.startsWith('data:')) {
-    return avatarPath;
-  }
-  const backendBase = import.meta.env.VITE_API_URL 
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '') 
-    : `http://${window.location.hostname}:5000`;
-  return `${backendBase}${avatarPath}`;
+  return resolveFileUrl(avatarPath);
 };
 
 

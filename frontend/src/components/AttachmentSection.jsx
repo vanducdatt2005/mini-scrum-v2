@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { getAttachments, uploadAttachment, deleteAttachment } from '../services/api';
+import { getAttachments, uploadAttachment, deleteAttachment, resolveFileUrl } from '../services/api';
 import { toast } from 'react-hot-toast';
 
 const MAX_FILE_SIZE_MB = 10;
@@ -96,14 +96,6 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
 
   const fileInputRef = useRef(null);
   const dragDepthRef = useRef(0);
-
-  const baseUrl = import.meta.env.VITE_BACKEND_URL || `http://${window.location.hostname}:5000`;
-
-  const buildFileUrl = (fileUrl) => {
-    if (!fileUrl) return '';
-    if (/^https?:\/\//i.test(fileUrl)) return fileUrl;
-    return `${baseUrl}${fileUrl}`;
-  };
 
   const emitAttachmentsChanged = useCallback((nextList) => {
     window.dispatchEvent(new CustomEvent('entity:attachments-changed', {
@@ -372,7 +364,7 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {attachments.map((file) => {
             const kind = getMediaKind(file);
-            const fullUrl = buildFileUrl(file.fileUrl);
+            const fullUrl = resolveFileUrl(file.fileUrl);
 
             return (
               <div

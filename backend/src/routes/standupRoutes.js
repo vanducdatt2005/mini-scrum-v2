@@ -1,7 +1,7 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 const { parsePaginationParams, buildPaginationMeta, withDeterministicSort } = require('../utils/pagination');
-const prisma = new PrismaClient();
+
 const router = express.Router({ mergeParams: true });
 
 // ============================================================

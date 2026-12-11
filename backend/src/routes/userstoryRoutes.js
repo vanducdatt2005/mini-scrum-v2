@@ -1,9 +1,9 @@
 // backend/src/routes/userstoryRoutes.js
 const express = require('express');
 const router = express.Router();
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 
-const prisma = new PrismaClient();
+
 
 // === HÀM HỖ TRỢ ===
 // 3. Xử lý tags: parse từ chuỗi JSON ("[\"tag\"]") sang Array thật

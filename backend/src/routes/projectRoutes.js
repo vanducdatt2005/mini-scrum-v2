@@ -1,9 +1,9 @@
 // backend/src/routes/projectRoutes.js
 const express = require('express');
 const router = express.Router();
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 
-const prisma = new PrismaClient();
+
 
 // Giả sử đã có middleware auth (req.user) từ phần login/register
 // Nếu chưa có thì tạm bỏ check quyền, sau bổ sung

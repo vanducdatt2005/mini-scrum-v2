@@ -17,10 +17,10 @@
 
 const express = require('express');
 const router  = express.Router();
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 const jwt = require('jsonwebtoken');
 
-const prisma = new PrismaClient();
+
 
 // ============================================================
 // LOCAL AUTH MIDDLEWARE — chỉ dùng làm tham số từng route,

@@ -57,6 +57,11 @@
 ### Tính toàn vẹn dữ liệu:
 - Tất cả 6 truy vấn đều có `count` và `orderedIdHash` (SHA-256) **giống hệt nhau** trước và sau khi thêm index (`perf_before.json` vs `perf_after.json`).
 
+### Dung lượng lưu trữ & Triển khai `v2-prod`:
+- **Dung lượng `neondb`:** `9832 kB`
+- **Chi phí lưu trữ 3 index mới trên `Task`:** `48 kB` (~0.49% dung lượng `neondb`)
+- **Thời điểm áp migration lên `v2-prod`:** `2026-12-11` (`2026-12-11T09:43+07:00`)
+
 ## 5. Hướng dẫn dọn dẹp & Áp dụng migration
 
 1. **Dọn nhánh đo hiệu năng (`perf-seed`):**

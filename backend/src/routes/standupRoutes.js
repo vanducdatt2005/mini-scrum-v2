@@ -1,5 +1,6 @@
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
+const { parsePaginationParams, buildPaginationMeta, withDeterministicSort } = require('../utils/pagination');
 const prisma = new PrismaClient();
 const router = express.Router({ mergeParams: true });
 
@@ -346,24 +347,28 @@ async function getDailyStandupsHandler(req, res) {
   try {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
-    const standups = await prisma.dailyStandup.findMany({
-      where: {
-        sprintId,
-        reportDate: dateObj
-      },
-      include: {
-        user: {
-          select: { id: true, fullName: true, email: true, avatar: true }
+    const { page, limit, skip, take } = parsePaginationParams(req.query);
+    const whereClause = { sprintId, reportDate: dateObj };
+    const [totalItems, standups] = await Promise.all([
+      prisma.dailyStandup.count({ where: whereClause }),
+      prisma.dailyStandup.findMany({
+        where: whereClause,
+        include: {
+          user: {
+            select: { id: true, fullName: true, email: true, avatar: true }
+          },
+          resolver: {
+            select: { id: true, fullName: true, email: true, avatar: true }
+          }
         },
-        resolver: {
-          select: { id: true, fullName: true, email: true, avatar: true }
-        }
-      },
-      orderBy: [
-        { blocked: 'desc' },
-        { createdAt: 'desc' }
-      ]
-    });
+        orderBy: withDeterministicSort([
+          { blocked: 'desc' },
+          { createdAt: 'desc' }
+        ]),
+        skip,
+        take
+      })
+    ]);
 
     const isMoodAnonymous = Boolean(check.sprint?.project?.isMoodAnonymous);
     const maskedStandups = isMoodAnonymous
@@ -380,7 +385,9 @@ async function getDailyStandupsHandler(req, res) {
       submitted: Boolean(myStandup),
       hasSubmittedToday: Boolean(myStandup),
       myStandup,
-      total: maskedStandups.length,
+      total: totalItems,
+      items: maskedStandups,
+      meta: buildPaginationMeta(totalItems, page, limit),
       standups: maskedStandups
     });
   } catch (err) {

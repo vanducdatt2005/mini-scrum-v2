@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 const { recordActivity } = require('../services/activityService');
 const storage = require('../storage');
 const {
@@ -13,7 +13,7 @@ const {
   enrichAttachment
 } = require('../services/attachmentService');
 
-const prisma = new PrismaClient();
+
 
 const getUserId = (req) => req.user?.userId || req.user?.id;
 

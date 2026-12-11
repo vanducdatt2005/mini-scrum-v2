@@ -14,7 +14,7 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 const { getIO } = require('../socket');
 const {
   ONBOARDING_CHECKLIST_ITEMS,
@@ -22,7 +22,7 @@ const {
   buildOnboardingPayload
 } = require('../services/onboardingService');
 
-const prisma = new PrismaClient();
+
 
 const authMiddleware = (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];

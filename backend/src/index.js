@@ -3,7 +3,8 @@ const http = require("http");
 const { initSocket, getIO } = require("./socket");
 const cors = require("cors");
 const dotenv = require("dotenv");
-const { PrismaClient } = require("@prisma/client");
+const { prisma } = require("./config/prisma");
+const { errorHandler } = require("./utils/errorHandler");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const userstoryRoutes = require('./routes/userstoryRoutes');
@@ -33,7 +34,7 @@ const { sendTaskAssignmentNotification } = require('./services/notificationServi
 
 dotenv.config();
 const app = express();
-const prisma = new PrismaClient();
+// Sử dụng singleton PrismaClient từ ./config/prisma
 // Cấu hình CORS cho phép frontend truy cập
 const allowedOrigins = [
   'http://localhost:5173',
@@ -3184,6 +3185,9 @@ app.patch("/api/notifications/:id/read", authMiddleware, async (req, res) => {
 
 // Cho phép truy cập file tĩnh để xem/tải về (duplicate đã loại bỏ, dùng route file attachmentRoutes)
 
+
+// Global Express error handler (bắt lỗi cạn pool P2024 và lỗi kết nối DB P1001/P1002)
+app.use(errorHandler);
 
 // Lắng nghe cổng
 const PORT = process.env.PORT || 5000;

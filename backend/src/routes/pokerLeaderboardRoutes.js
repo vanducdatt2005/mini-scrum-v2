@@ -11,10 +11,10 @@
 const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/prisma');
 const { buildHallOfEstimate } = require('../services/pokerLeaderboardService');
 
-const prisma = new PrismaClient();
+
 
 const authMiddleware = (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];

@@ -1,8 +1,8 @@
 const { recordActivity, logActivity } = require('../services/activityService');
 const express = require('express');
 const router = express.Router({ mergeParams: true });
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const { prisma } = require('../config/prisma');
+
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const { getIO } = require('../socket');

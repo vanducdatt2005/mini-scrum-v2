@@ -3,8 +3,8 @@
 // Lưu dữ liệu ceremony vào trường goal của Sprint dưới dạng JSON container
 
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const { prisma } = require('../config/prisma');
+
 const router = express.Router();
 
 // ============================================================

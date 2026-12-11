@@ -1,0 +1,206 @@
+{
+  "generatedAt": "2026-12-11T01:40:36.032Z",
+  "dbName": "neondb",
+  "iterationsTotal": 5,
+  "warmupDiscarded": 1,
+  "results": [
+    {
+      "id": "Q1_board_stories_by_project_sprint",
+      "description": "Board State: UserStory theo projectId + sprintId, ORDER BY backlogOrder ASC, title ASC",
+      "sql": "SELECT id FROM \"UserStory\" WHERE \"projectId\" = 'perf_proj_01' AND \"sprintId\" = 'perf_sprint_01' ORDER BY \"backlogOrder\" ASC, title ASC",
+      "count": 300,
+      "orderedIdHash": "cf35faa287b4a4d1a031f2eb078ff1917124dbd2877174a38c80e775f5ea432f",
+      "iterationsTotal": 5,
+      "runsMs": [
+        0.167,
+        0.187,
+        0.17,
+        0.175,
+        0.167
+      ],
+      "measuredRunsMs": [
+        0.187,
+        0.17,
+        0.175,
+        0.167
+      ],
+      "medianExecutionTimeMs": 0.172,
+      "scanType": "Seq Scan on UserStory",
+      "planNodes": [
+        "Sort",
+        "Seq Scan on UserStory"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 11,
+        "sharedReadBlocks": 0
+      }
+    },
+    {
+      "id": "Q2_tasks_by_story_ordered",
+      "description": "Task list theo storyId, ORDER BY createdAt ASC",
+      "sql": "SELECT id FROM \"Task\" WHERE \"storyId\" = 'perf_story_0001' ORDER BY \"createdAt\" ASC",
+      "count": 20,
+      "orderedIdHash": "bbaf035e144c2c8cb70ccef769cf9cfc36c891a07d0f06ab23b0461ef6f5cc63",
+      "iterationsTotal": 5,
+      "runsMs": [
+        0.095,
+        0.089,
+        0.112,
+        0.091,
+        0.093
+      ],
+      "measuredRunsMs": [
+        0.089,
+        0.112,
+        0.091,
+        0.093
+      ],
+      "medianExecutionTimeMs": 0.092,
+      "scanType": "Bitmap Heap Scan on Task -> Bitmap Index Scan (Task_storyId_createdAt_idx)",
+      "planNodes": [
+        "Sort",
+        "Bitmap Heap Scan on Task",
+        "Bitmap Index Scan (Task_storyId_createdAt_idx)"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 21,
+        "sharedReadBlocks": 0
+      }
+    },
+    {
+      "id": "Q3_tasks_by_assignee_status",
+      "description": "Lọc Task theo assigneeId + status, ORDER BY updatedAt DESC LIMIT 50",
+      "sql": "SELECT id FROM \"Task\" WHERE \"assigneeId\" = 'perf_user_1' AND status = 'IN_PROGRESS' ORDER BY \"updatedAt\" DESC LIMIT 50",
+      "count": 50,
+      "orderedIdHash": "3882f4949955cabf2c45e76595dbd0458aa4b37b40094e925c1e2ed3761310fc",
+      "iterationsTotal": 5,
+      "runsMs": [
+        0.106,
+        0.102,
+        0.109,
+        0.128,
+        0.086
+      ],
+      "measuredRunsMs": [
+        0.102,
+        0.109,
+        0.128,
+        0.086
+      ],
+      "medianExecutionTimeMs": 0.105,
+      "scanType": "Index Scan on Task (Task_assigneeId_status_updatedAt_idx)",
+      "planNodes": [
+        "Limit",
+        "Index Scan on Task (Task_assigneeId_status_updatedAt_idx)"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 52,
+        "sharedReadBlocks": 0
+      }
+    },
+    {
+      "id": "Q4_search_tasks_in_project",
+      "description": "Tìm kiếm Task theo projectId + title LIKE, ORDER BY updatedAt DESC LIMIT 5",
+      "sql": "SELECT t.id FROM \"Task\" t INNER JOIN \"UserStory\" us ON us.id = t.\"storyId\" WHERE us.\"projectId\" = 'perf_proj_01' AND t.title LIKE '%Auth%' ORDER BY t.\"updatedAt\" DESC LIMIT 5",
+      "count": 5,
+      "orderedIdHash": "830a0e0f771340dc37ed09c232afaaa996d7793be9c926fbda6e6a459af10809",
+      "iterationsTotal": 5,
+      "runsMs": [
+        0.133,
+        0.132,
+        0.133,
+        0.128,
+        0.126
+      ],
+      "measuredRunsMs": [
+        0.132,
+        0.133,
+        0.128,
+        0.126
+      ],
+      "medianExecutionTimeMs": 0.13,
+      "scanType": "Index Scan on Task (Task_updatedAt_idx) -> Index Scan on UserStory (UserStory_pkey)",
+      "planNodes": [
+        "Limit",
+        "Nested Loop",
+        "Index Scan on Task (Task_updatedAt_idx)",
+        "Memoize",
+        "Index Scan on UserStory (UserStory_pkey)"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 86,
+        "sharedReadBlocks": 0
+      }
+    },
+    {
+      "id": "Q5_worklogs_by_task_ordered",
+      "description": "WorkLog theo taskId, ORDER BY loggedAt DESC",
+      "sql": "SELECT id FROM \"WorkLog\" WHERE \"taskId\" = 'perf_task_00001' ORDER BY \"loggedAt\" DESC",
+      "count": 5,
+      "orderedIdHash": "8440090c894c5956379ad63c5a2138c27739f1a94b69189ba63809826819ed79",
+      "iterationsTotal": 5,
+      "runsMs": [
+        0.083,
+        0.083,
+        0.088,
+        0.087,
+        0.087
+      ],
+      "measuredRunsMs": [
+        0.083,
+        0.088,
+        0.087,
+        0.087
+      ],
+      "medianExecutionTimeMs": 0.087,
+      "scanType": "Bitmap Heap Scan on WorkLog -> Bitmap Index Scan (WorkLog_taskId_idx)",
+      "planNodes": [
+        "Sort",
+        "Bitmap Heap Scan on WorkLog",
+        "Bitmap Index Scan (WorkLog_taskId_idx)"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 7,
+        "sharedReadBlocks": 0
+      }
+    },
+    {
+      "id": "Q6_burndown_hours_by_sprint",
+      "description": "Báo cáo Burndown giờ theo sprintId (UserStory -> Task -> WorkLog)",
+      "sql": "SELECT t.id, t.\"estimateHours\", COALESCE(SUM(w.hours), 0) AS logged_hours FROM \"UserStory\" us INNER JOIN \"Task\" t ON t.\"storyId\" = us.id LEFT JOIN \"WorkLog\" w ON w.\"taskId\" = t.id WHERE us.\"sprintId\" = 'perf_sprint_01' GROUP BY t.id, t.\"estimateHours\" ORDER BY t.id ASC",
+      "count": 7538,
+      "orderedIdHash": "e413eecddece9cdd3cc503706dd16dcdd5a1d9bf807273fcb466452d8f1a0f19",
+      "iterationsTotal": 5,
+      "runsMs": [
+        29.258,
+        33.736,
+        29.942,
+        33.768,
+        29.565
+      ],
+      "measuredRunsMs": [
+        33.736,
+        29.942,
+        33.768,
+        29.565
+      ],
+      "medianExecutionTimeMs": 31.839,
+      "scanType": "Seq Scan on WorkLog -> Seq Scan on Task -> Seq Scan on UserStory",
+      "planNodes": [
+        "Sort",
+        "Aggregate",
+        "Hash Join",
+        "Hash Join",
+        "Seq Scan on WorkLog",
+        "Hash",
+        "Seq Scan on Task",
+        "Hash",
+        "Seq Scan on UserStory"
+      ],
+      "buffers": {
+        "sharedHitBlocks": 508,
+        "sharedReadBlocks": 0
+      }
+    }
+  ]
+}

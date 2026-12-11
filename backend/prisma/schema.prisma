@@ -150,6 +150,9 @@ model Task {
   workLogs    WorkLog[]
 
   @@index([id, version])
+  @@index([storyId, createdAt])
+  @@index([assigneeId, status, updatedAt(sort: Desc)])
+  @@index([updatedAt(sort: Desc)])
 }
 
 model WorkLog {

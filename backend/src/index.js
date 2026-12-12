@@ -4,6 +4,7 @@ const { initSocket, getIO } = require("./socket");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const { prisma } = require("./config/prisma");
+const { getOrSet, invalidate, invalidateProject, projectCacheKeys, DEFAULT_TTL_SECONDS } = require("./cache");
 const { errorHandler } = require("./utils/errorHandler");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -470,6 +471,7 @@ app.patch("/api/project/:id", authMiddleware, async (req, res) => {
     }
 
     res.json({ message: "Cập nhật dự án thành công", project: updatedProject });
+    await invalidate(projectCacheKeys(id).settings);
   } catch (err) {
     console.error("Update project error:", err);
     res.status(500).json({ error: "Lỗi khi cập nhật dự án" });
@@ -477,41 +479,52 @@ app.patch("/api/project/:id", authMiddleware, async (req, res) => {
 });
 
 // API Lấy cấu hình Project Settings
+// Cache: key=ms:v1:p:<projectId>:settings | TTL=CACHE_TTL_SECONDS (60s) | Invalidated by: PATCH /api/project/:id, PATCH /api/projects/:projectId/settings, DELETE /api/project/:projectId
 app.get("/api/projects/:projectId/settings", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
   const userId = req.user.userId;
 
   try {
-    const project = await prisma.project.findUnique({
-      where: { id: projectId },
-      select: {
-        id: true,
-        name: true,
-        isMoodAnonymous: true,
-        dailyReminderTime: true,
-        dailyReminderEnabled: true,
-      },
-    });
-
-    if (!project) {
-      return res.status(404).json({ error: "Không tìm thấy Project" });
-    }
-
     const member = await prisma.projectMember.findFirst({
       where: { userId, projectId, status: "ACCEPTED" },
     });
 
     if (!member && req.user.role !== "ADMIN") {
+      // Kiểm tra tồn tại nếu không phải thành viên để giữ nguyên 404/403
+      const exists = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
+      if (!exists) {
+        return res.status(404).json({ error: "Không tìm thấy Project" });
+      }
       return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
     }
 
-    res.json({
-      projectId: project.id,
-      name: project.name,
-      isMoodAnonymous: Boolean(project.isMoodAnonymous),
-      dailyReminderTime: project.dailyReminderTime || null,
-      dailyReminderEnabled: Boolean(project.dailyReminderEnabled),
+    const keys = projectCacheKeys(projectId);
+    const settings = await getOrSet(keys.settings, DEFAULT_TTL_SECONDS, async () => {
+      const project = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: {
+          id: true,
+          name: true,
+          isMoodAnonymous: true,
+          dailyReminderTime: true,
+          dailyReminderEnabled: true,
+        },
+      });
+      if (!project) return null;
+      return {
+        projectId: project.id,
+        name: project.name,
+        isMoodAnonymous: Boolean(project.isMoodAnonymous),
+        dailyReminderTime: project.dailyReminderTime || null,
+        dailyReminderEnabled: Boolean(project.dailyReminderEnabled),
+      };
     });
+
+    if (!settings) {
+      return res.status(404).json({ error: "Không tìm thấy Project" });
+    }
+
+    res.json(settings);
   } catch (err) {
     console.error("Get project settings error:", err);
     res.status(500).json({ error: "Lỗi khi lấy cấu hình dự án" });
@@ -615,6 +628,8 @@ app.patch("/api/projects/:projectId/settings", authMiddleware, async (req, res) 
         console.warn('[DailyReminder] Lỗi kiểm tra ngay sau khi cập nhật settings:', e.message)
       );
     }
+
+    await invalidate(projectCacheKeys(projectId).settings);
 
     res.json({
       message: "Cập nhật cấu hình dự án thành công",
@@ -962,6 +977,9 @@ app.post("/api/userstory", authMiddleware, async (req, res) => {
       meta: { status: story.status, priority: story.priority }
     }).catch(e => console.error(e));
 
+    const keys = projectCacheKeys(story.projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+
     res.status(201).json({ message: "Tạo User Story thành công", story });
   } catch (err) {
     console.error(err);
@@ -991,6 +1009,9 @@ app.delete("/api/userstory/:id", authMiddleware, async (req, res) => {
       targetTitle: story.title
     }).catch(e => console.error(e));
 
+    const keys = projectCacheKeys(story.projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+
     res.json({ message: "Xóa User Story thành công" });
   } catch (err) {
     res.status(500).json({ error: "Lỗi xóa User Story" });
@@ -1012,6 +1033,16 @@ app.patch("/api/userstory/reorder", authMiddleware, async (req, res) => {
       })
     );
     await prisma.$transaction(updates);
+    if (stories.length > 0 && stories[0]?.id) {
+      const firstStory = await prisma.userStory.findUnique({
+        where: { id: stories[0].id },
+        select: { projectId: true },
+      });
+      if (firstStory?.projectId) {
+        const keys = projectCacheKeys(firstStory.projectId);
+        await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+      }
+    }
     res.json({ message: "Sắp xếp lại thành công" });
   } catch (err) {
     console.error("Lỗi reorder DB:", err);
@@ -1105,6 +1136,9 @@ app.patch("/api/userstory/:id", authMiddleware, async (req, res) => {
       meta: { oldStatus: story.status, newStatus: updated.status }
     }).catch(e => console.error(e));
 
+    const keys = projectCacheKeys(story.projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+
     res.json({ message: "Cập nhật thành công", story: updated });
   } catch (err) {
     console.error("Update story error:", err);
@@ -1125,6 +1159,8 @@ app.patch("/api/userstory/:id/assign", async (req, res) => {
         assignee: { select: { id: true, fullName: true, email: true, avatar: true } }
       }
     });
+    const keys = projectCacheKeys(updated.projectId);
+    await invalidate(keys.sprints, keys.boardState);
     res.json({ message: "Gán thành viên thành công", story: updated });
   } catch (err) {
     res.status(500).json({ error: "Lỗi gán User Story" });
@@ -1197,6 +1233,8 @@ app.post("/api/userstory/:id/comments", authMiddleware, async (req, res) => {
         targetTitle: story.title,
         meta: { storyId: req.params.id, content: content?.substring(0, 50) }
       }).catch(e => console.error(e));
+      const keys = projectCacheKeys(story.projectId);
+      await invalidate(keys.sprints, keys.boardState);
     }
 
     res.status(201).json(comment);
@@ -1239,6 +1277,7 @@ app.get("/api/project/:projectId/userstories", async (req, res) => {
 
 // =========================================================================
 // US-063: API ĐỐI CHIẾU TRẠNG THÁI BOARD (STATE RECONCILIATION - AC2/AC3)
+// Cache: key=ms:v1:p:<projectId>:board-state | TTL=CACHE_TTL_SECONDS (60s) | Invalidated by: sprint, story, task, worklog, comment, attachment, poker mutations
 // =========================================================================
 app.get("/api/project/:projectId/board-state", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
@@ -1252,45 +1291,53 @@ app.get("/api/project/:projectId/board-state", authMiddleware, async (req, res) 
       return res.status(403).json({ error: "Bạn không có quyền truy cập dự án này" });
     }
 
-    const activeSprint = await prisma.sprint.findFirst({
-      where: { projectId, status: 'ACTIVE' }
-    });
+    const keys = projectCacheKeys(projectId);
+    const boardData = await getOrSet(keys.boardState, DEFAULT_TTL_SECONDS, async () => {
+      const activeSprint = await prisma.sprint.findFirst({
+        where: { projectId, status: 'ACTIVE' }
+      });
 
-    const stories = await prisma.userStory.findMany({
-      where: {
-        projectId,
-        ...(activeSprint ? { sprintId: activeSprint.id } : {})
-      },
-      include: {
-        tasks: {
-          include: {
-            assignee: {
-              select: { id: true, fullName: true, email: true, avatar: true }
-            }
+      const stories = await prisma.userStory.findMany({
+        where: {
+          projectId,
+          ...(activeSprint ? { sprintId: activeSprint.id } : {})
+        },
+        include: {
+          tasks: {
+            include: {
+              assignee: {
+                select: { id: true, fullName: true, email: true, avatar: true }
+              }
+            },
+            orderBy: { createdAt: "asc" }
           },
-          orderBy: { createdAt: "asc" }
+          assignee: {
+            select: { id: true, fullName: true, email: true, avatar: true }
+          },
+          comments: {
+            select: { id: true }
+          },
+          attachments: {
+            select: { id: true, fileType: true }
+          }
         },
-        assignee: {
-          select: { id: true, fullName: true, email: true, avatar: true }
-        },
-        comments: {
-          select: { id: true }
-        },
-        attachments: {
-          select: { id: true, fileType: true }
-        }
-      },
-      orderBy: [{ backlogOrder: "asc" }, { title: "asc" }]
+        orderBy: [{ backlogOrder: "asc" }, { title: "asc" }]
+      });
+
+      const storiesWithHours = await attachTotalHoursToStories(stories);
+      return {
+        activeSprint,
+        stories: storiesWithHours
+      };
     });
 
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    const storiesWithHours = await attachTotalHoursToStories(stories);
     res.json({
       status: "ok",
       serverTimestamp: Date.now(),
       projectId,
-      activeSprint,
-      stories: storiesWithHours
+      activeSprint: boardData.activeSprint,
+      stories: boardData.stories
     });
   } catch (err) {
     console.error("Lỗi khi lấy board state:", err);
@@ -1299,32 +1346,36 @@ app.get("/api/project/:projectId/board-state", authMiddleware, async (req, res) 
 });
 
 // US-015: LẤY DANH SÁCH SPRINT
+// Cache: key=ms:v1:p:<projectId>:sprints | TTL=CACHE_TTL_SECONDS (60s) | Invalidated by: sprint, story, task, worklog, comment, attachment, poker mutations
 app.get("/api/project/:projectId/sprints", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
   try {
-    const sprints = await prisma.sprint.findMany({
-      where: { projectId },
-      orderBy: { createdAt: "asc" },
-      include: {
-        stories: {
-          include: {
-            assignee: { select: { fullName: true, email: true, avatar: true } },
-            comments: { select: { id: true } },
-            attachments: { select: { id: true, fileType: true } },
-            tasks: {
-              include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } },
-              orderBy: { createdAt: "asc" }
+    const keys = projectCacheKeys(projectId);
+    const sprintsWithHours = await getOrSet(keys.sprints, DEFAULT_TTL_SECONDS, async () => {
+      const sprints = await prisma.sprint.findMany({
+        where: { projectId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          stories: {
+            include: {
+              assignee: { select: { fullName: true, email: true, avatar: true } },
+              comments: { select: { id: true } },
+              attachments: { select: { id: true, fileType: true } },
+              tasks: {
+                include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } },
+                orderBy: { createdAt: "asc" }
+              }
             }
           }
         }
-      }
+      });
+      return Promise.all(
+        sprints.map(async (sp) => ({
+          ...sp,
+          stories: await attachTotalHoursToStories(sp.stories),
+        }))
+      );
     });
-    const sprintsWithHours = await Promise.all(
-      sprints.map(async (sp) => ({
-        ...sp,
-        stories: await attachTotalHoursToStories(sp.stories),
-      }))
-    );
     res.json(sprintsWithHours);
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi lấy danh sách Sprint" });
@@ -1350,6 +1401,8 @@ app.post("/api/project/:projectId/sprints", authMiddleware, async (req, res) => 
         projectId
       }
     });
+    const keys = projectCacheKeys(projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
     res.status(201).json(sprint);
   } catch (err) {
     res.status(400).json({ error: "Lỗi khi tạo Sprint: " + err.message });
@@ -1455,6 +1508,8 @@ app.patch("/api/sprint/:id", authMiddleware, async (req, res) => {
         status: status !== undefined ? status : undefined,
       }
     });
+    const keys = projectCacheKeys(sprint.projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi cập nhật Sprint: " + err.message });
@@ -1645,6 +1700,7 @@ app.get("/api/analytics/:projectId/sprint/:sprintId/burndown", authMiddleware, a
 });
 
 // 2. VELOCITY REPORT API (Chuẩn hóa theo Project Membership & Pure Function calculateSprintVelocity)
+// Cache: key=ms:v1:p:<projectId>:velocity-sprints | TTL=CACHE_TTL_SECONDS (60s) | Invalidated by: sprint, story, poker-finalize, project-delete mutations
 app.get("/api/projects/:projectId/reports/velocity", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
   const requesterId = req.user.userId;
@@ -1665,21 +1721,24 @@ app.get("/api/projects/:projectId/reports/velocity", authMiddleware, async (req,
       });
     }
 
-    const sprints = await prisma.sprint.findMany({
-      where: {
-        projectId,
-        status: { in: ['COMPLETED', 'CLOSED'] }
-      },
-      include: {
-        stories: {
-          select: { id: true, status: true, storyPoints: true }
-        }
-      },
-      orderBy: [
-        { endDate: 'asc' },
-        { createdAt: 'asc' }
-      ]
-    });
+    const keys = projectCacheKeys(projectId);
+    const sprints = await getOrSet(keys.velocitySprints, DEFAULT_TTL_SECONDS, () =>
+      prisma.sprint.findMany({
+        where: {
+          projectId,
+          status: { in: ['COMPLETED', 'CLOSED'] }
+        },
+        include: {
+          stories: {
+            select: { id: true, status: true, storyPoints: true }
+          }
+        },
+        orderBy: [
+          { endDate: 'asc' },
+          { createdAt: 'asc' }
+        ]
+      })
+    );
 
     const result = calculateSprintVelocity(sprints, { limit });
     res.json(result);
@@ -2047,6 +2106,8 @@ app.delete("/api/project/:projectId", authMiddleware, async (req, res) => {
       // Xóa Project
       await tx.project.delete({ where: { id: projectId } });
     });
+
+    await invalidateProject(projectId);
 
     res.json({ message: "Dự án đã được xóa vĩnh viễn." });
   } catch (err) {
@@ -2467,6 +2528,9 @@ app.post(["/api/poker-room/:id/finalize", "/api/poker-room/:id/save-estimate"], 
       console.warn("Lỗi emit socket poker:finalized:", ioErr.message);
     }
 
+    const keys = projectCacheKeys(room.projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+
     return res.json({
       message: "Chốt Story Points thành công và phòng đã được đóng.",
       story: updatedStory,
@@ -2554,6 +2618,9 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
       targetTitle: task.title,
       meta: { status: task.status }
     }).catch(e => console.error(e));
+
+    const keys = projectCacheKeys(story.projectId);
+    await invalidate(keys.sprints, keys.boardState);
 
     res.status(201).json({ ...task, totalHours: 0 });
   } catch (err) {
@@ -2732,6 +2799,11 @@ app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
 
     const totalHours = await getTaskTotalHours(id);
 
+    if (projectId) {
+      const keys = projectCacheKeys(projectId);
+      await invalidate(keys.sprints, keys.boardState);
+    }
+
     res.json({
       ...updatedTask,
       totalHours,
@@ -2792,6 +2864,10 @@ app.patch("/api/tasks/:id/assign", authMiddleware, async (req, res) => {
         where: { id: req.params.id },
         include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } }, userStory: { select: { projectId: true } } }
       });
+      if (projectId) {
+        const keys = projectCacheKeys(projectId);
+        await invalidate(keys.sprints, keys.boardState);
+      }
       return res.json({ message: "Gán thành viên thành công", task: { ...updated, updated_at: updated.updatedAt } });
     }
 
@@ -2832,6 +2908,10 @@ app.patch("/api/tasks/:id/assign", authMiddleware, async (req, res) => {
     }
 
     const totalHours = await getTaskTotalHours(id);
+    if (projectId) {
+      const keys = projectCacheKeys(projectId);
+      await invalidate(keys.sprints, keys.boardState);
+    }
     res.json({ message: "Gán thành viên thành công", task: { ...updated, totalHours } });
   } catch (err) {
     res.status(500).json({ error: "Lỗi gán Task" });
@@ -2864,6 +2944,8 @@ app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
       );
     }
     if (taskToDelete?.userStory?.projectId) {
+      const keys = projectCacheKeys(taskToDelete.userStory.projectId);
+      await invalidate(keys.sprints, keys.boardState);
       logActivity({
         projectId: taskToDelete.userStory.projectId,
         actorId: req.user?.userId,
@@ -2957,6 +3039,10 @@ app.post("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
     });
 
     const totalHours = await getTaskTotalHours(taskId);
+    if (projectId) {
+      const keys = projectCacheKeys(projectId);
+      await invalidate(keys.sprints, keys.boardState);
+    }
     res.status(201).json({ worklog, totalHours });
   } catch (err) {
     console.error("Lỗi khi log work:", err);

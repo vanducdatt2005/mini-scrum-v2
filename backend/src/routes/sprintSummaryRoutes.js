@@ -18,6 +18,7 @@
 const express = require('express');
 const router  = express.Router();
 const { prisma } = require('../config/prisma');
+const { invalidate, projectCacheKeys } = require('../cache');
 const jwt = require('jsonwebtoken');
 
 
@@ -154,6 +155,8 @@ router.patch('/user-stories/:id/hours', auth, async (req, res) => {
       select: { id: true, title: true, hoursSpent: true, storyPoints: true },
     });
 
+    const keys = projectCacheKeys(story.projectId);
+    await invalidate(keys.sprints, keys.boardState);
     res.json({ message: 'Đã cập nhật số giờ thực tế', story: updated });
   } catch (err) {
     console.error('Error updating hoursSpent:', err);

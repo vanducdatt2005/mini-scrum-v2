@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const { prisma } = require('../config/prisma');
+const { invalidate, projectCacheKeys } = require('../cache');
 
 
 
@@ -45,6 +46,8 @@ router.post('/', async (req, res) => {
       }
     });
 
+    const keys = projectCacheKeys(projectId);
+    await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
     res.status(201).json(formatUserStory(userStory));
   } catch (err) {
     console.error("Lỗi tạo UserStory:", err);
@@ -151,6 +154,10 @@ router.patch('/:id', async (req, res) => {
       }
     });
 
+    if (updated?.projectId) {
+      const keys = projectCacheKeys(updated.projectId);
+      await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+    }
     res.json(formatUserStory(updated));
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -160,7 +167,11 @@ router.patch('/:id', async (req, res) => {
 // Xóa User Story
 router.delete('/:id', async (req, res) => {
   try {
-    await prisma.userStory.delete({ where: { id: req.params.id } });
+    const deleted = await prisma.userStory.delete({ where: { id: req.params.id }, select: { projectId: true } });
+    if (deleted?.projectId) {
+      const keys = projectCacheKeys(deleted.projectId);
+      await invalidate(keys.sprints, keys.boardState, keys.velocitySprints);
+    }
     res.json({ message: "User Story đã được xóa" });
   } catch (err) {
     res.status(500).json({ error: err.message });

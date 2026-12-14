@@ -4,6 +4,7 @@
 
 const express = require('express');
 const { prisma } = require('../config/prisma');
+const { invalidateProject } = require('../cache');
 
 const router = express.Router();
 
@@ -136,6 +137,8 @@ router.put('/:sprintId/review', async (req, res) => {
       data: { goal: serializeGoalField(goalObj) }
     });
 
+    await invalidateProject(sprint.projectId, ['sprints', 'boardState']);
+
     res.json({
       message: 'Lưu Sprint Review thành công!',
       review: goalObj.review,
@@ -199,6 +202,8 @@ router.post('/:sprintId/review/items', async (req, res) => {
       data: { goal: serializeGoalField(goalObj) }
     });
 
+    await invalidateProject(sprint.projectId, ['sprints', 'boardState']);
+
     res.json({
       message: 'Thêm phản hồi thành công!',
       item: newItem,
@@ -258,6 +263,8 @@ router.delete('/:sprintId/review/items/:itemId', async (req, res) => {
       where: { id: sprintId },
       data: { goal: serializeGoalField(goalObj) }
     });
+
+    await invalidateProject(sprint.projectId, ['sprints', 'boardState']);
 
     res.json({
       message: 'Xóa phản hồi thành công!',
@@ -365,6 +372,8 @@ router.post('/:sprintId/retrospective/items', async (req, res) => {
       data: { goal: serializeGoalField(goalObj) }
     });
 
+    await invalidateProject(sprint.projectId, ['sprints', 'boardState']);
+
     res.json({
       message: 'Thêm ý kiến thành công!',
       item: newItem,
@@ -425,6 +434,8 @@ router.delete('/:sprintId/retrospective/items/:itemId', async (req, res) => {
       where: { id: sprintId },
       data: { goal: serializeGoalField(goalObj) }
     });
+
+    await invalidateProject(sprint.projectId, ['sprints', 'boardState']);
 
     res.json({
       message: 'Xóa ý kiến thành công!',

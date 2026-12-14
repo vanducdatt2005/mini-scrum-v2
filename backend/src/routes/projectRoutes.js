@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const { prisma } = require('../config/prisma');
+const { invalidateProject } = require('../cache');
 
 
 
@@ -44,6 +45,8 @@ router.patch('/:id', async (req, res) => {
         goal: goal !== undefined ? goal : undefined,
       },
     });
+
+    await invalidateProject(updated.id, ['settings']);
 
     res.json(updated);
   } catch (err) {

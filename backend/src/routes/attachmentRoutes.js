@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/prisma');
+const { invalidateProject } = require('../cache');
 const { recordActivity } = require('../services/activityService');
 const storage = require('../storage');
 const {
@@ -237,6 +238,10 @@ router.post('/upload', authMiddleware, handleMulterSingle, async (req, res) => {
       });
     }
 
+    if (userStoryId && access.projectId) {
+      await invalidateProject(access.projectId, ['sprints', 'boardState']);
+    }
+
     return res.status(201).json(enrichAttachment(attachment));
   } catch (error) {
     if (savedFile) {
@@ -335,6 +340,10 @@ router.delete('/:id', authMiddleware, async (req, res) => {
           fileName: att.fileName
         }
       });
+    }
+
+    if (att.userStoryId && access.projectId) {
+      await invalidateProject(access.projectId, ['sprints', 'boardState']);
     }
 
     return res.json({

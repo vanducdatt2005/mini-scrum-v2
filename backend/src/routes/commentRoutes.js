@@ -2,6 +2,7 @@ const { recordActivity, logActivity } = require('../services/activityService');
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { prisma } = require('../config/prisma');
+const { invalidateProject } = require('../cache');
 
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
@@ -662,6 +663,10 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
       }
     });
 
+    if (projectId) {
+      await invalidateProject(projectId, ['sprints', 'boardState']);
+    }
+
     res.status(201).json(enrichCommentAttachments(comment));
   } catch (error) {
     console.error("Lỗi tạo comment UserStory:", error);
@@ -888,6 +893,10 @@ router.delete('/comments/:id', authMiddleware, async (req, res) => {
         io.to(projectId).to(`project_${projectId}`).emit("comment:changed", payload);
       }
       console.log(`🗑️ [Socket] Emitted COMMENT_DELETED for ${entityType} ${entityId}`);
+    }
+
+    if (comment.userStoryId && projectId) {
+      await invalidateProject(projectId, ['sprints', 'boardState']);
     }
 
     res.json({ message: "Đã xóa bình luận thành công", commentId: id });

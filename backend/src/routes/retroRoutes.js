@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/prisma');
+const { invalidateProject } = require('../cache');
 
 const { getIO } = require('../socket');
 
@@ -778,6 +779,7 @@ router.post(
       }
 
       if (!result.alreadyConverted) {
+        await invalidateProject(session.projectId, ['sprints', 'boardState', 'velocitySprints']);
         const io = getIO();
         if (io) {
           io.to(`project_${session.projectId}`).to(session.projectId).emit('RETRO_NOTE_CONVERTED', {

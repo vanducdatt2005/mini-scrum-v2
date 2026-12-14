@@ -470,8 +470,8 @@ app.patch("/api/project/:id", authMiddleware, async (req, res) => {
       );
     }
 
+    await invalidateProject(id, ['settings']);
     res.json({ message: "Cập nhật dự án thành công", project: updatedProject });
-    await invalidate(projectCacheKeys(id).settings);
   } catch (err) {
     console.error("Update project error:", err);
     res.status(500).json({ error: "Lỗi khi cập nhật dự án" });
@@ -2058,6 +2058,8 @@ app.delete("/api/project/:projectId/members/:userId", authMiddleware, async (req
       }
     });
 
+    await invalidateProject(projectId, ['sprints', 'boardState']);
+
     res.json({ message: "Đã xóa thành viên khỏi dự án và gửi thông báo." });
   } catch (err) {
     res.status(500).json({ error: "Lỗi khi xóa thành viên: " + err.message });
@@ -3187,6 +3189,16 @@ app.patch("/api/user/profile", authMiddleware, (req, res) => {
         data: updateData,
         select: { id: true, email: true, fullName: true, role: true, avatar: true }
       });
+
+      const memberships = await prisma.projectMember.findMany({
+        where: { userId: req.user.userId },
+        select: { projectId: true }
+      });
+      const projectIds = [...new Set(memberships.map((m) => m.projectId).filter(Boolean))];
+      await Promise.all(
+        projectIds.map((pid) => invalidateProject(pid, ['boardState', 'sprints']))
+      );
+
       res.json({ message: "Cập nhật thông tin cá nhân thành công!", user: updatedUser });
     } catch (error) {
       console.error(error);

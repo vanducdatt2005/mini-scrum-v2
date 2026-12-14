@@ -1,4 +1,10 @@
 const Redis = require('ioredis');
+const {
+  PROJECT_KEY_TYPES,
+  ALL_PROJECT_KEY_TYPES,
+  projectCacheKeys,
+  selectProjectKeys,
+} = require('./cacheKeys');
 
 const DEFAULT_TTL_SECONDS = parsePositiveInt(process.env.CACHE_TTL_SECONDS, 60);
 const MAX_CACHE_VALUE_BYTES = 200 * 1024; // 200KB
@@ -79,7 +85,7 @@ function createCacheManager(config = {}) {
     }
   }
 
-  const active = Boolean(client && cacheEnabledFlag);
+  let active = Boolean(client && cacheEnabledFlag);
 
   const stats = {
     hits: 0,
@@ -238,6 +244,14 @@ function createCacheManager(config = {}) {
     }
   }
 
+  function setClient(newClient, options = {}) {
+    client = newClient || null;
+    const nextEnabled = options.enabled !== undefined ? Boolean(options.enabled) : Boolean(client);
+    active = Boolean(client && nextEnabled);
+    consecutiveErrors = 0;
+    circuitOpenUntil = 0;
+  }
+
   return {
     getOrSet,
     invalidate,
@@ -246,16 +260,10 @@ function createCacheManager(config = {}) {
     isCacheEnabled: () => active,
     defaultTtlSeconds,
     close,
-    client,
-  };
-}
-
-function projectCacheKeys(projectId) {
-  return {
-    settings: `ms:v1:p:${projectId}:settings`,
-    sprints: `ms:v1:p:${projectId}:sprints`,
-    boardState: `ms:v1:p:${projectId}:board-state`,
-    velocitySprints: `ms:v1:p:${projectId}:velocity-sprints`,
+    setClient,
+    get client() {
+      return client;
+    },
   };
 }
 
@@ -269,15 +277,11 @@ if (process.env.NODE_ENV !== 'test') {
   );
 }
 
-async function invalidateProject(projectId) {
+async function invalidateProject(projectId, types) {
   if (!projectId) return 0;
-  const keys = projectCacheKeys(projectId);
-  return defaultCache.invalidate(
-    keys.settings,
-    keys.sprints,
-    keys.boardState,
-    keys.velocitySprints
-  );
+  const keysToDelete = selectProjectKeys(projectId, types);
+  if (keysToDelete.length === 0) return 0;
+  return defaultCache.invalidate(...keysToDelete);
 }
 
 module.exports = {
@@ -285,10 +289,14 @@ module.exports = {
   invalidate: defaultCache.invalidate,
   invalidateProject,
   projectCacheKeys,
+  selectProjectKeys,
+  PROJECT_KEY_TYPES,
+  ALL_PROJECT_KEY_TYPES,
   getCacheStats: defaultCache.getCacheStats,
   resetCacheStats: defaultCache.resetCacheStats,
   isCacheEnabled: defaultCache.isCacheEnabled,
   closeCache: defaultCache.close,
+  setCacheClientForTest: defaultCache.setClient,
   createCacheManager,
   buildRedisOptions,
   DEFAULT_TTL_SECONDS: defaultCache.defaultTtlSeconds,

@@ -1,5 +1,6 @@
 //frontend/src/services/api.js
 import axios from 'axios';
+import { resolveFileUrl, getAvatarUrl } from '../utils/fileUrl';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || `http://${window.location.hostname}:5000/api`,
@@ -128,20 +129,7 @@ export const updateUserProfile = (formData) => api.patch('/user/profile', formDa
 export const changePassword = (data) => api.post('/user/change-password', data);
 
 // FILE & AVATAR URL HELPER
-export const resolveFileUrl = (fileUrl) => {
-  if (!fileUrl) return '';
-  if (/^(https?:|data:|blob:)/i.test(fileUrl)) {
-    return fileUrl;
-  }
-  const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-  const normalizedPath = fileUrl.startsWith('/') ? fileUrl : `/${fileUrl}`;
-  return baseUrl ? `${baseUrl}${normalizedPath}` : normalizedPath;
-};
-
-export const getAvatarUrl = (avatarPath) => {
-  if (!avatarPath) return null;
-  return resolveFileUrl(avatarPath);
-};
+export { resolveFileUrl, getAvatarUrl };
 
 
 // PLANNING POKER (US-033, US-037, US-040)

@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveFileUrl } from '../services/api';
 
 const assigneeAvatar =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDjHo69J_OA-i4NLRQcnbxQ1Tt2uQA7NLf6c1GIDHZV5FAwCs-peO9QJkwFsI4oIDHZ6rtJY2pDcu8TSSadQiyesjhJOaQzGR_Sq8Dzz2_Qe4QR0-HzYVf24AcP0Fr1yth7YMbq4Z-AIUCCw10qmVccC4F_UIo1W1RHBK7a3eSSu2EEI_LAoa4OcipygTmJ0tu94Aw7s2W3VNuWUUDQgHJFatMBTH7ZN7xldHEeZkMIVRL3zsmIvcB6FhNVBqNW75fsL9pcevaDfo8";
@@ -90,7 +91,7 @@ export default function StoryMetaSidebar({
             Assignee
           </span>
           <div className="flex items-center gap-2 bg-surface-container-lowest px-3 py-1.5 rounded-full shadow-sm border border-outline-variant/10">
-            <img src={assigneeAvatar} alt={assignee} className="w-5 h-5 rounded-full object-cover" />
+            <img src={resolveFileUrl(assigneeAvatar)} alt={assignee} className="w-5 h-5 rounded-full object-cover" />
             <span className="text-xs font-bold text-on-surface">{assignee}</span>
           </div>
         </div>

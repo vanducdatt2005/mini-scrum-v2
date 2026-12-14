@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { getStoriesByProject } from "../services/api";
+import { getStoriesByProject, resolveFileUrl } from "../services/api";
 
 const priorityConfig = {
   HIGH: {
@@ -105,7 +105,7 @@ export default function MyTasks({ projectId }) {
                     <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border-[0.1rem] ${cfg.badge}`}>
                       {task.priority}
                     </span>
-                    <img alt="Assignee" className="w-8 h-8 rounded-full object-cover" src={task.avatar} />
+                    <img alt="Assignee" className="w-8 h-8 rounded-full object-cover" src={resolveFileUrl(task.avatar)} />
                   </div>
                 </div>
               </div>

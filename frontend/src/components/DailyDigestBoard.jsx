@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getDailyDigest } from '../services/standupService';
+import { resolveFileUrl } from '../services/api';
 import { MOOD_OPTIONS, getMoodInfo, normalizeMoodKey } from '../config/mood.config';
 
 /**
@@ -407,7 +408,7 @@ export default function DailyDigestBoard({
                                             {/* Avatar */}
                                             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary font-black text-sm ring-4 ring-surface shrink-0 shadow-sm">
                                                 {item.user?.avatar ? (
-                                                    <img src={item.user.avatar} alt="" className="w-full h-full rounded-2xl object-cover" />
+                                                    <img src={resolveFileUrl(item.user.avatar)} alt="" className="w-full h-full rounded-2xl object-cover" />
                                                 ) : (
                                                     item.user?.fullName?.[0]?.toUpperCase() || 'U'
                                                 )}

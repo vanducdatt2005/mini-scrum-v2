@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { getStoriesByProject } from "../services/api";
+import { getStoriesByProject, resolveFileUrl } from "../services/api";
 
 const timeAgo = (dateString) => {
   if (!dateString) return "Vừa xong";
@@ -108,7 +108,7 @@ export default function RecentActivity({ projectId }) {
                 <div className="relative shrink-0">
                   <img
                     className="w-10 h-10 rounded-full object-cover shadow-sm"
-                    src={activity.avatar}
+                    src={resolveFileUrl(activity.avatar)}
                     alt={activity.name}
                   />
                   <div className={`absolute -bottom-1 -right-1 w-5 h-5 ${activity.iconBg} rounded-full flex items-center justify-center scale-90 shadow-sm border border-white`}>

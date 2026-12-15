@@ -30,8 +30,11 @@ model User {
   retroSessions   RetroSession[]       @relation("CreatedRetroSessions")
   retroNotes      RetroNote[]          @relation("AuthoredRetroNotes")
   retroVotes      RetroVote[]          @relation("UserRetroVotes")
-  pokerVotes      PokerVote[]          @relation("UserPokerVotes")
-  workLogs        WorkLog[]
+  pokerVotes        PokerVote[]          @relation("UserPokerVotes")
+  workLogs          WorkLog[]
+  handoffsFrom      HandoffLog[]         @relation("HandoffFromUser")
+  handoffsTo        HandoffLog[]         @relation("HandoffToUser")
+  handoffsInitiated HandoffLog[]         @relation("HandoffInitiator")
 }
 
 model Project {
@@ -54,6 +57,7 @@ model Project {
   activityLogs    ActivityLog[]
   pokerRooms      PokerRoom[]
   retroSessions   RetroSession[]
+  handoffLogs     HandoffLog[]
 }
 
 model ProjectMember {
@@ -61,7 +65,7 @@ model ProjectMember {
   userId                String
   projectId             String
   role                  String
-  status                String    @default("ACCEPTED")
+  status                String    @default("ACCEPTED") // PENDING, ACCEPTED, INACTIVE
   nickname              String?   @map("nickname")
   projectAvatar         String?   @map("project_avatar")
   onboardingStatus      String    @default("NOT_STARTED") @map("onboarding_status") // NOT_STARTED, IN_PROGRESS, SKIPPED, COMPLETED
@@ -70,6 +74,10 @@ model ProjectMember {
   onboardingDismissedAt        DateTime? @map("onboarding_dismissed_at")
   onboardingCompletedAt        DateTime? @map("onboarding_completed_at")
   onboardingConventionsSeenAt  DateTime? @map("onboarding_conventions_seen_at")
+  offboardedAt                 DateTime? @map("offboarded_at")
+  offboardedBy                 String?   @map("offboarded_by")
+  offboardReason               String?   @map("offboard_reason")
+  offboardRequestedAt          DateTime? @map("offboard_requested_at")
   project                      Project   @relation(fields: [projectId], references: [id])
   user                  User      @relation(fields: [userId], references: [id])
 
@@ -468,4 +476,27 @@ model RetroVote {
   @@unique([noteId, userId])
   @@index([noteId])
   @@index([userId])
+}
+
+model HandoffLog {
+  id            String   @id @default(cuid())
+  projectId     String   @map("project_id")
+  fromUserId    String   @map("from_user_id")
+  toUserId      String   @map("to_user_id")
+  initiatedById String   @map("initiated_by_id")
+  itemType      String   @map("item_type") // USER_STORY, TASK
+  itemId        String   @map("item_id")
+  itemTitle     String   @map("item_title")
+  note          String?  @map("note")
+  handedOffAt   DateTime @default(now()) @map("handed_off_at")
+
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fromUser      User     @relation("HandoffFromUser", fields: [fromUserId], references: [id])
+  toUser        User     @relation("HandoffToUser", fields: [toUserId], references: [id])
+  initiatedBy   User     @relation("HandoffInitiator", fields: [initiatedById], references: [id])
+
+  @@index([projectId, handedOffAt(sort: Desc)])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@map("handoff_logs")
 }

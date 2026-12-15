@@ -86,7 +86,7 @@ function createCloudinaryDriver({ sdk, ttlSeconds } = {}) {
     } catch (err) {
       const safeMsg = err?.message || 'Lỗi không xác định khi tải tệp lên Cloudinary';
       console.error('[Storage:cloudinary] Upload thất bại:', safeMsg);
-      const uploadErr = new Error('Không thể lưu tệp lên hệ thống lưu trữ Cloudinary');
+      const uploadErr = new Error(`Không thể lưu tệp lên hệ thống lưu trữ Cloudinary: ${safeMsg}`);
       uploadErr.statusCode = 502;
       uploadErr.code = 'STORAGE_UPLOAD_FAILED';
       throw uploadErr;

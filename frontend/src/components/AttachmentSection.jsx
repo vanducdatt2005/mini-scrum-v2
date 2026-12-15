@@ -361,7 +361,12 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {attachments.map((file) => {
             const kind = getMediaKind(file);
-            const fullUrl = resolveFileUrl(file.fileUrl);
+            const resolvedUrl = resolveFileUrl(file.fileUrl);
+            const authToken = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+            const fullUrl =
+              resolvedUrl && authToken && resolvedUrl.includes('/uploads/')
+                ? `${resolvedUrl}${resolvedUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`
+                : resolvedUrl;
 
             return (
               <div

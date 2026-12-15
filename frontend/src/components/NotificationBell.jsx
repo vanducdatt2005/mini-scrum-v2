@@ -197,6 +197,18 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                         <div className="w-full h-full bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
                           <span className="material-symbols-outlined text-xl">verified</span>
                         </div>
+                      ) : notif.type === 'WORK_HANDOFF' ? (
+                        <div className="w-full h-full bg-indigo-500/15 text-indigo-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">swap_horiz</span>
+                        </div>
+                      ) : notif.type === 'MEMBER_OFFBOARDED' ? (
+                        <div className="w-full h-full bg-slate-500/15 text-slate-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">person_off</span>
+                        </div>
+                      ) : notif.type === 'OFFBOARD_REQUEST' ? (
+                        <div className="w-full h-full bg-amber-500/15 text-amber-600 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-xl">assignment_return</span>
+                        </div>
                       ) : avatarUrl ? (
                         <img src={avatarUrl} alt={senderName} className="w-full h-full object-cover" />
                       ) : (
@@ -220,7 +232,13 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                                 ? 'text-amber-600 dark:text-amber-400'
                                 : notif.type === 'ONBOARDING_COMPLETED'
                                   ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-slate-600 dark:text-slate-400'
+                                  : notif.type === 'WORK_HANDOFF'
+                                    ? 'text-indigo-600 dark:text-indigo-400'
+                                    : notif.type === 'MEMBER_OFFBOARDED'
+                                      ? 'text-slate-600 dark:text-slate-400'
+                                      : notif.type === 'OFFBOARD_REQUEST'
+                                        ? 'text-amber-600 dark:text-amber-400'
+                                        : 'text-slate-600 dark:text-slate-400'
                         }`}>
                           {notif.type === 'TASK_ASSIGNED' 
                             ? 'Giao việc mới' 
@@ -232,7 +250,13 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                                   ? 'Lưu ý quy ước nhóm'
                                   : notif.type === 'ONBOARDING_COMPLETED'
                                     ? 'Hoàn tất Onboarding'
-                                    : 'Thông báo'}
+                                    : notif.type === 'WORK_HANDOFF'
+                                      ? 'Bàn giao công việc'
+                                      : notif.type === 'MEMBER_OFFBOARDED'
+                                        ? 'Thành viên rời dự án'
+                                        : notif.type === 'OFFBOARD_REQUEST'
+                                          ? 'Yêu cầu rời dự án'
+                                          : 'Thông báo'}
                         </span>
                         {/* Thời gian tương đối (ví dụ: "2 phút trước") */}
                         <span className="text-[10px] text-slate-400 shrink-0 font-medium">

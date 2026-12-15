@@ -161,4 +161,11 @@ export const getTeamOnboardingProgress = (projectId) => api.get(`/projects/${pro
 export const updateOnboardingConventions = (projectId, data) => api.patch(`/projects/${projectId}/onboarding/conventions`, data);
 export const ackOnboardingConventions = (projectId) => api.post(`/projects/${projectId}/onboarding/conventions/ack`);
 
+// OFFBOARDING & HANDOFF (US110)
+export const getOffboardPreview = (projectId, targetUserId) => api.get(`/projects/${projectId}/offboarding/${targetUserId}/preview`);
+export const requestMemberOffboard = (projectId, targetUserId, data) => api.post(`/projects/${projectId}/offboarding/${targetUserId}/request`, data);
+export const submitMemberHandoff = (projectId, targetUserId, data) => api.post(`/projects/${projectId}/offboarding/${targetUserId}/handoff`, data);
+export const confirmMemberOffboard = (projectId, targetUserId, data) => api.post(`/projects/${projectId}/offboarding/${targetUserId}/confirm`, data);
+export const getOffboardingHistory = (projectId) => api.get(`/projects/${projectId}/offboarding/history`);
+
 export default api;

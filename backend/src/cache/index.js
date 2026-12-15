@@ -1,4 +1,9 @@
-const Redis = require('ioredis');
+let Redis = null;
+try {
+  Redis = require('ioredis');
+} catch {
+  Redis = null;
+}
 const {
   PROJECT_KEY_TYPES,
   ALL_PROJECT_KEY_TYPES,
@@ -70,7 +75,7 @@ function createCacheManager(config = {}) {
   let client = config.client || null;
   const enabled = Boolean(client || (redisUrl && cacheEnabledFlag));
 
-  if (!client && enabled) {
+  if (!client && enabled && Redis) {
     try {
       client = new Redis(redisUrl, buildRedisOptions(redisUrl));
       client.on('error', (err) => {
@@ -83,6 +88,8 @@ function createCacheManager(config = {}) {
       logger.warn(`[Cache] Redis init failed (${sanitizeError(err)}), falling back to no-op`);
       client = null;
     }
+  } else if (!client && enabled && !Redis) {
+    logger.warn('[Cache] ioredis not installed, falling back to no-op');
   }
 
   let active = Boolean(client && cacheEnabledFlag);

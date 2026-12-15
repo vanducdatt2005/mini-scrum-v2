@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import api, { deleteProject, getProjectInviteCode, regenerateInviteCode } from '../services/api';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import api, { deleteProject, getProjectInviteCode, regenerateInviteCode, getOffboardingHistory } from '../services/api';
 import { useDialog } from '../context/DialogContext';
+import { useSocketContext } from '../context/SocketContext';
 import { toast } from 'react-hot-toast';
 import MainLayout from '../components/MainLayout';
+import OffboardMemberModal from '../components/OffboardMemberModal';
 import { Badge, Button, Card } from '../components/ui/Primitives';
 
 const ROLES = ['PO', 'SM', 'MEMBER'];
@@ -16,7 +18,9 @@ const ROLE_STYLE = {
 export default function ManageMembers() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { confirm } = useDialog();
+  const { socket } = useSocketContext();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -34,14 +38,47 @@ export default function ManageMembers() {
   const [isSearching, setIsSearching] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
 
+  // Offboarding & Handoff states (US110)
+  const [offboardModalState, setOffboardModalState] = useState({ isOpen: false, member: null, isSelf: false });
+  const [offboardHistory, setOffboardHistory] = useState({ pendingRequests: [], offboardedMembers: [], handoffLogs: [] });
+
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
 
   useEffect(() => {
     if (projectId) {
       fetchMembers();
       fetchInviteCode();
+      fetchOffboardHistory();
     }
   }, [projectId]);
+
+  // Realtime khi có thành viên gửi yêu cầu rời dự án để PO/SM xử lý bàn giao
+  useEffect(() => {
+    if (!socket || !projectId) return;
+    const handleOffboardRequested = (payload) => {
+      if (payload?.projectId === projectId) {
+        fetchOffboardHistory();
+      }
+    };
+    socket.on('project:offboard_requested', handleOffboardRequested);
+    return () => socket.off('project:offboard_requested', handleOffboardRequested);
+  }, [socket, projectId]);
+
+  // Tự mở modal xử lý bàn giao nếu bấm từ thông báo ?offboardUserId=...
+  useEffect(() => {
+    const targetId = searchParams.get('offboardUserId');
+    if (!targetId || members.length === 0) return;
+
+    const currentM = members.find((m) => m.userId === currentUser.id);
+    const canManage = currentM?.role === 'PO' || currentM?.role === 'SM';
+    const targetM = members.find((m) => m.userId === targetId && m.status === 'ACCEPTED');
+    if (canManage && targetM) {
+      setOffboardModalState({ isOpen: true, member: targetM, isSelf: false });
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('offboardUserId');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, members, currentUser.id, setSearchParams]);
 
   // Search logic (Autocomplete)
   useEffect(() => {
@@ -68,6 +105,19 @@ export default function ManageMembers() {
       setError(err.response?.data?.error || 'Không thể tải danh sách thành viên.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchOffboardHistory = async () => {
+    try {
+      const res = await getOffboardingHistory(projectId);
+      setOffboardHistory({
+        pendingRequests: res.data?.pendingRequests || [],
+        offboardedMembers: res.data?.offboardedMembers || [],
+        handoffLogs: res.data?.handoffLogs || []
+      });
+    } catch (err) {
+      console.warn('Không tải được lịch sử offboarding:', err);
     }
   };
 
@@ -170,6 +220,7 @@ export default function ManageMembers() {
   const currentMember = members.find(m => m.userId === currentUser.id);
   const isPO = currentMember?.role === 'PO';
   const isManagement = currentMember?.role === 'PO' || currentMember?.role === 'SM';
+  const activePoCount = members.filter(m => m.status === 'ACCEPTED' && m.role === 'PO').length;
 
   const avatarColor = (name = "U") => {
     const colors = ['bg-primary', 'bg-tertiary', 'bg-error', 'bg-secondary'];
@@ -347,6 +398,51 @@ export default function ManageMembers() {
               </div>
             )}
 
+            {isManagement && offboardHistory.pendingRequests.length > 0 && (
+              <div className="p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-700/50 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-base text-amber-600">assignment_return</span>
+                    Yêu cầu rời dự án chờ PO / SM bàn giao công việc ({offboardHistory.pendingRequests.length})
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {offboardHistory.pendingRequests.map((reqItem) => {
+                    const targetM = members.find((m) => m.userId === reqItem.userId);
+                    return (
+                      <div
+                        key={reqItem.userId}
+                        className="p-3 rounded-lg bg-white dark:bg-[#1e2532] border border-amber-200/80 dark:border-amber-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-xs text-on-surface">{reqItem.fullName}</span>
+                            <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-black">
+                              {reqItem.totalOpenItems} công việc đang mở ({reqItem.openStoriesCount} Story, {reqItem.openTasksCount} Task)
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-on-surface-variant mt-0.5">
+                            Gửi lúc {reqItem.offboardRequestedAt ? new Date(reqItem.offboardRequestedAt).toLocaleString('vi-VN') : '—'}
+                            {reqItem.offboardReason ? ` • Ghi chú: "${reqItem.offboardReason}"` : ''}
+                          </p>
+                        </div>
+                        {targetM && (isPO || targetM.role !== 'PO') && (
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            icon="swap_horiz"
+                            onClick={() => setOffboardModalState({ isOpen: true, member: targetM, isSelf: false })}
+                          >
+                            Phân công &amp; Offboard
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="p-3.5 bg-error/10 border border-error/25 text-error rounded-lg flex items-center gap-2.5 text-sm font-medium">
                 <span className="material-symbols-outlined text-[18px]">warning</span>
@@ -437,6 +533,42 @@ export default function ManageMembers() {
                           </Badge>
                         )}
 
+                        {offboardHistory.pendingRequests.some((r) => r.userId === member.userId) && (
+                          <Badge variant="warning">
+                            <span className="material-symbols-outlined text-[14px]">assignment_return</span>
+                            Chờ bàn giao rời dự án
+                          </Badge>
+                        )}
+
+                        {member.status === 'ACCEPTED' && member.userId === currentUser.id && (
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            icon="logout"
+                            disabled={member.role === 'PO' && activePoCount <= 1}
+                            onClick={() => setOffboardModalState({ isOpen: true, member, isSelf: true })}
+                            title={
+                              member.role === 'PO' && activePoCount <= 1
+                                ? 'Chuyển quyền PO cho thành viên khác trước khi rời dự án'
+                                : 'Bàn giao công việc & rời dự án'
+                            }
+                          >
+                            Rời dự án
+                          </Button>
+                        )}
+
+                        {member.status === 'ACCEPTED' && member.userId !== currentUser.id && isManagement && (isPO || member.role !== 'PO') && (
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            icon="transfer_within_a_station"
+                            onClick={() => setOffboardModalState({ isOpen: true, member, isSelf: false })}
+                            title="Offboard thành viên & bàn giao công việc (Handoff)"
+                          >
+                            Offboard
+                          </Button>
+                        )}
+
                         {isPO && member.userId !== currentUser.id && (
                           <Button
                             variant="danger"
@@ -473,6 +605,107 @@ export default function ManageMembers() {
           </div>
         </Card>
 
+        {/* Lịch sử Offboard & Bàn giao công việc (US110 AC2 & AC3) */}
+        {(offboardHistory.offboardedMembers.length > 0 || offboardHistory.handoffLogs.length > 0) && (
+          <Card className="space-y-5">
+            <div className="flex items-center justify-between gap-3 border-b border-outline-variant/40 dark:border-[#2d3748] pb-3">
+              <div>
+                <h3 className="text-base font-bold text-on-surface flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-amber-600">history_edu</span>
+                  Thành viên đã rời dự án &amp; Lịch sử Bàn giao (Handoff)
+                </h3>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  Thành viên đã offboard bị thu hồi quyền chỉnh sửa nhưng toàn bộ đóng góp và nhật ký bàn giao vẫn được lưu giữ.
+                </p>
+              </div>
+              <Badge variant="neutral">
+                {offboardHistory.offboardedMembers.length} ngưng hoạt động • {offboardHistory.handoffLogs.length} bàn giao
+              </Badge>
+            </div>
+
+            {offboardHistory.offboardedMembers.length > 0 && (
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Thành viên ngưng hoạt động (INACTIVE)
+                </h4>
+                {offboardHistory.offboardedMembers.map((m) => {
+                  const summary = m.contributionSummary || {};
+                  return (
+                    <div
+                      key={m.id || m.userId}
+                      className="p-3.5 rounded-xl bg-surface-container-low/60 dark:bg-[#1e2532] border border-outline-variant/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-sm text-on-surface">
+                            {m.user?.fullName || m.user?.email}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-black uppercase">
+                            Ngưng hoạt động
+                          </span>
+                          <span className="text-[11px] text-on-surface-variant">({m.role})</span>
+                        </div>
+                        <p className="text-[11px] text-on-surface-variant mt-0.5">
+                          Rời dự án lúc {m.offboardedAt ? new Date(m.offboardedAt).toLocaleString('vi-VN') : '—'}
+                          {m.offboardReason ? ` • Lý do: ${m.offboardReason}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary">
+                          {summary.doneStoriesCount || 0} Story Done
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary">
+                          {summary.doneTasksCount || 0} Task Done
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700">
+                          {summary.totalWorkLogHours || 0}h WorkLog
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface-variant">
+                          {summary.standupsCount || 0} Daily
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {offboardHistory.handoffLogs.length > 0 && (
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Nhật ký bàn giao công việc (Handoff Log)
+                </h4>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {offboardHistory.handoffLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-3 rounded-xl bg-surface-container-low/40 border border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${log.itemType === 'USER_STORY' ? 'bg-indigo-500/10 text-indigo-700' : 'bg-sky-500/10 text-sky-700'}`}>
+                            {log.itemType === 'USER_STORY' ? 'User Story' : 'Task'}
+                          </span>
+                          <span className="font-bold text-on-surface truncate">{log.itemTitle}</span>
+                        </div>
+                        <p className="text-[11px] text-on-surface-variant mt-1">
+                          <strong>{log.fromUser?.fullName || log.fromUser?.email}</strong> →{' '}
+                          <strong className="text-primary">{log.toUser?.fullName || log.toUser?.email}</strong>
+                          {log.note ? ` • Ghi chú: "${log.note}"` : ''}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-on-surface-variant shrink-0">
+                        {new Date(log.handedOffAt).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+
         {/* Danger Zone - Only for PO */}
         {isPO && (
           <Card className="border-error/30 dark:border-error/35">
@@ -499,6 +732,26 @@ export default function ManageMembers() {
           </Card>
         )}
       </div>
+
+      <OffboardMemberModal
+        isOpen={offboardModalState.isOpen}
+        projectId={projectId}
+        targetMember={offboardModalState.member}
+        isSelf={offboardModalState.isSelf}
+        onClose={() => setOffboardModalState({ isOpen: false, member: null, isSelf: false })}
+        onCompleted={({ isSelf, isRequestOnly }) => {
+          if (isRequestOnly) {
+            fetchOffboardHistory();
+            return;
+          }
+          if (isSelf) {
+            navigate('/dashboard');
+            return;
+          }
+          fetchMembers();
+          fetchOffboardHistory();
+        }}
+      />
     </MainLayout>
   );
 }

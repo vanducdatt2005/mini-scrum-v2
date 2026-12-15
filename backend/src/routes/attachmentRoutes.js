@@ -19,7 +19,7 @@ const {
 const getUserId = (req) => req.user?.userId || req.user?.id;
 
 const authMiddleware = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  const token = req.headers.authorization?.split(' ')[1] || (typeof req.query?.token === 'string' ? req.query.token : null);
   if (!token) {
     return res.status(401).json({ error: 'Không có token xác thực' });
   }

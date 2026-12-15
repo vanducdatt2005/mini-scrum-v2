@@ -24,6 +24,7 @@ const retroRoutes = require('./routes/retroRoutes');
 const pokerLeaderboardRoutes = require('./routes/pokerLeaderboardRoutes');
 const dailyReminderRoutes = require('./routes/dailyReminderRoutes');
 const onboardingRoutes = require('./routes/onboardingRoutes');
+const offboardingRoutes = require('./routes/offboardingRoutes');
 const { persistPokerRoundVotes } = require('./services/pokerLeaderboardService');
 const { parseReminderTime, checkAndSendDailyReminders } = require('./services/dailyReminderService');
 const { getUserDailyStreak } = require('./services/streakService');
@@ -90,7 +91,7 @@ app.use('/uploads', async (req, res, next) => {
       return next();
     }
 
-    const token = req.headers.authorization?.split(' ')[1];
+    const token = req.headers.authorization?.split(' ')[1] || (typeof req.query?.token === 'string' ? req.query.token : null);
     if (!token) {
       return res.status(401).json({ error: 'Không có token xác thực' });
     }
@@ -141,6 +142,7 @@ app.use('/api', retroRoutes);
 app.use('/api', pokerLeaderboardRoutes);
 app.use('/api', dailyReminderRoutes);
 app.use('/api', onboardingRoutes);
+app.use('/api', offboardingRoutes);
 
 
 // Middleware auth (dùng cho tất cả route cần quyền)
@@ -334,16 +336,26 @@ app.post("/api/project/:projectId/invite", authMiddleware, async (req, res) => {
       where: { userId_projectId: { userId: requesterId, projectId } },
     });
 
-    if (!requester || (requester.role !== "PO" && requester.role !== "SM")) {
+    if (!requester || requester.status !== "ACCEPTED" || (requester.role !== "PO" && requester.role !== "SM")) {
       return res.status(403).json({ error: "Chỉ Product Owner (PO) hoặc Scrum Master (SM) mới có quyền mời thành viên!" });
     }
 
-    // Mời thành viên với trạng thái PENDING (dùng upsert để reset nếu họ đã từng ở trong dự án)
+    // Mời thành viên với trạng thái PENDING (dùng upsert để reset nếu họ đã từng rời dự án)
     const member = await prisma.projectMember.upsert({
       where: { userId_projectId: { userId, projectId } },
-      update: { status: "PENDING", role },
+      update: {
+        status: "PENDING",
+        role,
+        offboardedAt: null,
+        offboardedBy: null,
+        offboardReason: null,
+      },
       create: { userId, projectId, role, status: "PENDING" },
     });
+    await prisma.$executeRaw`
+      UPDATE "ProjectMember" SET "offboard_requested_at" = NULL
+      WHERE "projectId" = ${projectId} AND "userId" = ${userId}
+    `.catch(() => {});
     res.json({ message: "Đã gửi lời mời tham gia dự án!", member });
   } catch (err) {
     res.status(400).json({ error: "Lỗi khi gửi lời mời: " + err.message });
@@ -733,8 +745,8 @@ app.get("/api/project/:projectId/invite-code", authMiddleware, async (req, res) 
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId, projectId } },
     });
-    if (!member) {
-      return res.status(403).json({ error: "Bạn không phải thành viên dự án này" });
+    if (!member || member.status !== "ACCEPTED") {
+      return res.status(403).json({ error: "Bạn không phải thành viên đang hoạt động của dự án này" });
     }
 
     let project = await prisma.project.findUnique({
@@ -822,6 +834,14 @@ app.post("/api/project/join-by-code", authMiddleware, async (req, res) => {
       });
     }
 
+    if (currentMembership && currentMembership.status === "INACTIVE") {
+      return res.status(403).json({
+        error: `Tài khoản của bạn đã ngưng hoạt động / rời khỏi dự án "${project.name}". Vui lòng liên hệ Product Owner hoặc Scrum Master để được mời tham gia lại.`,
+        isOffboarded: true,
+        projectId: project.id,
+      });
+    }
+
     if (currentMembership && currentMembership.status === "PENDING") {
       await prisma.projectMember.update({
         where: { id: currentMembership.id },
@@ -874,12 +894,21 @@ app.post("/api/project/join-by-code", authMiddleware, async (req, res) => {
   }
 });
 
-// Helper kiểm tra quyền PO hoặc SM trong dự án
+// Helper kiểm tra quyền PO hoặc SM trong dự án (chỉ thành viên đang ACCEPTED)
 const checkPOorSM = async (userId, projectId) => {
   const member = await prisma.projectMember.findUnique({
     where: { userId_projectId: { userId, projectId } },
   });
-  return member && (member.role === "PO" || member.role === "SM");
+  return member && member.status === "ACCEPTED" && (member.role === "PO" || member.role === "SM");
+};
+
+const checkActiveProjectMember = async (userId, projectId) => {
+  if (!userId || !projectId) return null;
+  const member = await prisma.projectMember.findUnique({
+    where: { userId_projectId: { userId, projectId } },
+  });
+  if (!member || member.status !== "ACCEPTED") return null;
+  return member;
 };
 
 const MAX_HOURS_PER_LOG = 24;
@@ -1060,6 +1089,11 @@ app.patch("/api/userstory/:id", authMiddleware, async (req, res) => {
       include: { assignee: { select: { id: true, fullName: true, email: true, avatar: true } } }
     });
     if (!story) return res.status(404).json({ error: "Không tìm thấy User Story" });
+
+    const activeMember = await checkActiveProjectMember(req.user.userId, story.projectId);
+    if (!activeMember) {
+      return res.status(403).json({ error: "Bạn không còn quyền chỉnh sửa trong dự án này." });
+    }
 
     // Chỉ PO/SM mới được quyền sửa tiêu đề, mô tả, ưu tiên, point. MEMBER chỉ được sửa status?
     // Wait, the requirement says "Là PO/SM, tôi muốn chỉnh sửa một User Story để cập nhật nội dung"
@@ -1450,7 +1484,7 @@ app.patch("/api/sprint/:id", authMiddleware, async (req, res) => {
       where: { userId_projectId: { userId: req.user.userId, projectId: sprint.projectId } },
     });
 
-    if (!member || (member.role !== "PO" && member.role !== "SM")) {
+    if (!member || member.status !== "ACCEPTED" || (member.role !== "PO" && member.role !== "SM")) {
       return res.status(403).json({ error: "Bạn không có quyền cập nhật Sprint." });
     }
 
@@ -1523,8 +1557,10 @@ app.get("/api/project/:projectId/role", authMiddleware, async (req, res) => {
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId, projectId } },
     });
-    if (!member) return res.json({ role: "NONE" });
-    res.json({ role: member.role });
+    if (!member || member.status !== "ACCEPTED") {
+      return res.json({ role: "NONE", status: member?.status || "NONE" });
+    }
+    res.json({ role: member.role, status: member.status });
   } catch (err) {
     res.status(500).json({ error: "Lỗi kiểm tra quyền" });
   }
@@ -1910,9 +1946,13 @@ app.get("/api/analytics/:projectId/sprint/:sprintId/report", authMiddleware, asy
 // US-040: LẤY DANH SÁCH THÀNH VIÊN CỦA PROJECT (có auth)
 app.get("/api/project/:projectId/members", authMiddleware, async (req, res) => {
   const { projectId } = req.params;
+  const includeInactive = req.query.includeInactive === "true";
   try {
     const members = await prisma.projectMember.findMany({
-      where: { projectId },
+      where: {
+        projectId,
+        ...(includeInactive ? {} : { status: { not: "INACTIVE" } }),
+      },
       include: { user: { select: { id: true, email: true, fullName: true, avatar: true } } },
     });
     res.json(members);
@@ -1985,7 +2025,7 @@ app.patch("/api/project/:projectId/members/:userId/role", authMiddleware, async 
     const requester = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId: requesterId, projectId } },
     });
-    if (!requester || (requester.role !== "PO" && requester.role !== "SM")) {
+    if (!requester || requester.status !== "ACCEPTED" || (requester.role !== "PO" && requester.role !== "SM")) {
       return res.status(403).json({ error: "Chỉ PO hoặc SM mới được phân quyền!" });
     }
     if (requesterId === userId) {
@@ -2560,6 +2600,11 @@ app.post("/api/userstory/:storyId/tasks", authMiddleware, async (req, res) => {
     });
     if (!story) return res.status(404).json({ error: "Không tìm thấy User Story" });
 
+    const activeMember = await checkActiveProjectMember(req.user.userId, story.projectId);
+    if (!activeMember) {
+      return res.status(403).json({ error: "Bạn không còn quyền tạo Task trong dự án này." });
+    }
+
     // Chỉ PO hoặc SM mới có quyền gán Task cho thành viên khi tạo
     if (assigneeId) {
       const isPOorSM = await checkPOorSM(req.user.userId, story.projectId);
@@ -2659,11 +2704,13 @@ app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
 
     const projectId = currentTask.userStory?.projectId;
 
-    // US-64: Kiểm tra quyền thành viên dự án (403)
+    // US-64: Kiểm tra quyền thành viên đang hoạt động trong dự án (403)
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId: req.user.userId, projectId } }
     });
-    if (!member) return res.status(403).json({ error: "Bạn không có quyền chỉnh sửa task này" });
+    if (!member || member.status !== "ACCEPTED") {
+      return res.status(403).json({ error: "Bạn không có quyền chỉnh sửa task này" });
+    }
 
     // Phân quyền gán Task: Chỉ PO hoặc SM mới có quyền gán hoặc đổi assignee của Task
     if (assigneeId !== undefined && String(assigneeId) !== String(currentTask.assigneeId)) {
@@ -2928,6 +2975,13 @@ app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
       where: { id },
       include: { userStory: { select: { projectId: true } } }
     });
+    if (!taskToDelete) return res.status(404).json({ error: "Không tìm thấy Task" });
+    if (taskToDelete.userStory?.projectId) {
+      const activeMember = await checkActiveProjectMember(req.user.userId, taskToDelete.userStory.projectId);
+      if (!activeMember) {
+        return res.status(403).json({ error: "Bạn không có quyền xóa Task trong dự án này." });
+      }
+    }
     const taskAttachments = await prisma.attachment.findMany({
       where: {
         OR: [
@@ -2997,8 +3051,8 @@ app.post("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId: req.user.userId, projectId } }
     });
-    if (!member) {
-      return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
+    if (!member || member.status !== "ACCEPTED") {
+      return res.status(403).json({ error: "Bạn không phải thành viên đang hoạt động của dự án này" });
     }
 
     const isAssignee = task.assigneeId && String(task.assigneeId) === String(req.user.userId);
@@ -3068,8 +3122,8 @@ app.get("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
     const member = await prisma.projectMember.findUnique({
       where: { userId_projectId: { userId: req.user.userId, projectId } }
     });
-    if (!member) {
-      return res.status(403).json({ error: "Bạn không phải thành viên của dự án này" });
+    if (!member || member.status !== "ACCEPTED") {
+      return res.status(403).json({ error: "Bạn không phải thành viên đang hoạt động của dự án này" });
     }
 
     const worklogs = await prisma.workLog.findMany({

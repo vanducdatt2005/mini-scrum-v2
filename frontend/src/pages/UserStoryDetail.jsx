@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
+import MainLayout from "../components/MainLayout";
 import StoryContent from "../components/StoryContent";
 import StoryMetaSidebar from "../components/StoryMetaSidebar";
 import PokerInviteModal from "../components/PokerInviteModal";
+import { Button } from "../components/ui/Primitives";
 import { getUserStory, updateUserStory, createPokerRoom, getStoryPokerRoom } from "../services/api";
 import { toast } from "react-hot-toast";
 
@@ -42,7 +43,7 @@ export default function UserStoryDetail() {
       setStory(res.data.story || res.data);
     } catch (err) {
       console.error("Lỗi cập nhật trạng thái:", err);
-      alert(err.response?.data?.error || "Không thể cập nhật trạng thái");
+      toast.error(err.response?.data?.error || "Không thể cập nhật trạng thái");
     }
   };
 
@@ -72,53 +73,56 @@ export default function UserStoryDetail() {
   if (!story) return null;
 
   return (
-    <div className="flex overflow-hidden h-screen bg-surface font-['Inter'] text-on-surface antialiased">
-      {/* Sidebar */}
-      <Sidebar activePage="Dashboard" />
-
-      {/* Blurred board background */}
-      <main className="ml-64 flex-1 p-8 min-h-screen bg-surface relative">
-        <header className="flex justify-between items-center mb-10">
-          <div>
-            <h2 className="font-['Manrope'] font-bold text-3xl tracking-tight text-on-surface">
-              Chi tiết User Story
-            </h2>
-            <div className="flex items-center mt-2 gap-4">
-              <span className="text-sm font-medium text-on-surface-variant bg-surface-container-high px-3 py-1 rounded-full">
-                {story.project?.name || "Dự án"}
-              </span>
-            </div>
+    <MainLayout activePage="Backlog" projectId={story.projectId}>
+      <div className="max-w-6xl mx-auto space-y-4">
+        {/* Top Breadcrumb Bar */}
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/60 dark:border-[#2d3748]">
+          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="arrow_back"
+              onClick={handleClose}
+            >
+              Quay lại
+            </Button>
+            <span className="text-xs text-on-surface-variant">/</span>
+            <span className="text-xs font-medium text-on-surface-variant truncate">
+              {story.project?.name || "Dự án"}
+            </span>
+            <span className="text-xs text-on-surface-variant">/</span>
+            <span className="text-xs font-mono font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+              US-{story.id?.slice(-5)?.toUpperCase() || "STORY"}
+            </span>
           </div>
         </header>
 
-        {/* Modal backdrop + modal */}
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 md:p-8 bg-on-surface/20 backdrop-blur-sm">
-          <div className="bg-white/90 dark:bg-surface-container-lowest/90 backdrop-blur-xl w-full max-w-5xl h-full max-h-[850px] rounded-[2rem] shadow-2xl overflow-hidden flex flex-col md:flex-row border border-outline-variant/15">
-            <StoryContent story={story} onClose={handleClose} />
-            <StoryMetaSidebar
-              status={story.status}
-              assignee={story.assignee?.fullName || "Chưa gán"}
-              storyPoints={story.storyPoints}
-              priority={story.priority}
-              created={story.createdAt ? new Date(story.createdAt).toLocaleDateString() : "Mới tạo"}
-              updated={story.updatedAt ? new Date(story.updatedAt).toLocaleDateString() : "Mới nhất"}
-              sprintProgress={story.status === 'DONE' ? 100 : story.status === 'IN_PROGRESS' ? 50 : 0}
-              onStatusChange={handleStatusChange}
-              onOpenPoker={handleOpenPoker}
-              isCreatingPoker={isCreatingPoker}
-              activePokerRoom={activePokerRoom}
-            />
-          </div>
+        {/* Integrated 2-Column Linear/Jira Story Layout */}
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs overflow-hidden flex flex-col lg:flex-row">
+          <StoryContent story={story} />
+          <StoryMetaSidebar
+            status={story.status}
+            assignee={story.assignee?.fullName || "Chưa gán"}
+            storyPoints={story.storyPoints}
+            priority={story.priority}
+            created={story.createdAt ? new Date(story.createdAt).toLocaleDateString('vi-VN') : "Mới tạo"}
+            updated={story.updatedAt ? new Date(story.updatedAt).toLocaleDateString('vi-VN') : "Mới nhất"}
+            sprintProgress={story.status === 'DONE' ? 100 : story.status === 'IN_PROGRESS' ? 50 : 0}
+            onStatusChange={handleStatusChange}
+            onOpenPoker={handleOpenPoker}
+            isCreatingPoker={isCreatingPoker}
+            activePokerRoom={activePokerRoom}
+          />
         </div>
+      </div>
 
-        {/* Modal Mời & Sao chép mã/link phòng Poker (AC1) */}
-        <PokerInviteModal
-          isOpen={isPokerModalOpen}
-          onClose={() => setIsPokerModalOpen(false)}
-          room={activePokerRoom}
-          storyTitle={story.title}
-        />
-      </main>
-    </div>
+      {/* Modal Mời & Sao chép mã/link phòng Poker (AC1) */}
+      <PokerInviteModal
+        isOpen={isPokerModalOpen}
+        onClose={() => setIsPokerModalOpen(false)}
+        room={activePokerRoom}
+        storyTitle={story.title}
+      />
+    </MainLayout>
   );
 }

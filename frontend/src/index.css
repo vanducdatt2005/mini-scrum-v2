@@ -1,101 +1,201 @@
 @import "tailwindcss";
 
 @theme {
-  /* Default (Light Mode) Variables */
-  --color-primary: #2f50a3;
-  --color-primary-container: #dbe1ff;
+  /* Brand Scale (Cobalt-Indigo Primary 50 -> 900) */
+  --color-brand-50: #eff6ff;
+  --color-brand-100: #dbeafe;
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-800: #1e40af;
+  --color-brand-900: #1e3a8a;
+
+  /* Semantic Status Tokens */
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-info: #0284c7;
+
+  /* Default (Light Mode) - Crisp Slate & Cobalt (Linear / Modern Jira) */
+  --color-primary: #2563eb;
+  --color-primary-container: #dbeafe;
   --color-on-primary: #ffffff;
-  --color-on-primary-container: #00174a;
+  --color-on-primary-container: #1e3a8a;
   
-  --color-secondary: #535d7f;
-  --color-secondary-container: #cbd6fe;
+  --color-secondary: #475569;
+  --color-secondary-container: #e2e8f0;
   --color-on-secondary: #ffffff;
-  --color-on-secondary-container: #0f1a38;
+  --color-on-secondary-container: #0f172a;
 
-  --color-tertiary: #854200;
-  --color-tertiary-container: #ffdcc5;
+  --color-tertiary: #b45309;
+  --color-tertiary-container: #fef3c7;
   --color-on-tertiary: #ffffff;
-  --color-on-tertiary-container: #301400;
+  --color-on-tertiary-container: #78350f;
 
-  --color-error: #ba1a1a;
-  --color-error-container: #ffdad6;
+  --color-error: #dc2626;
+  --color-error-container: #fee2e2;
   --color-on-error: #ffffff;
-  --color-on-error-container: #93000a;
+  --color-on-error-container: #991b1b;
 
-  --color-background: #f8f9fb;
-  --color-on-background: #191c1e;
-  --color-surface: #f8f9fb;
-  --color-surface-dim: #d9dadc;
-  --color-surface-bright: #f8f9fb;
-  --color-surface-variant: #e1e2e4;
-  --color-on-surface: #191c1e;
-  --color-on-surface-variant: #444651;
-  --color-outline: #747683;
-  --color-outline-variant: #c4c6d3;
+  --color-background: #f8fafc;
+  --color-on-background: #0f172a;
+  --color-surface: #f8fafc;
+  --color-surface-dim: #e2e8f0;
+  --color-surface-bright: #ffffff;
+  --color-surface-variant: #e2e8f0;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-outline: #64748b;
+  --color-outline-variant: #cbd5e1;
   
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f1f3f8;
-  --color-surface-container: #eaebef;
-  --color-surface-container-high: #e4e5e9;
-  --color-surface-container-highest: #dfe0e4;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container: #e2e8f0;
+  --color-surface-container-high: #e2e8f0;
+  --color-surface-container-highest: #cbd5e1;
 
-  /* Font Families */
+  /* Font Families & Typography */
   --font-headline: "Manrope", sans-serif;
   --font-body: "Inter", sans-serif;
   --font-label: "Inter", sans-serif;
-
-  /* Border Radius */
-  --radius: 0.125rem;
-  --radius-lg: 0.25rem;
-  --radius-xl: 0.5rem;
-  --radius-full: 0.75rem;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* Dark Mode Overrides */
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   .dark {
-    --color-primary: #b3c5ff;
-    --color-primary-container: #1e4194;
-    --color-on-primary: #002a78;
-    --color-on-primary-container: #dbe1ff;
+    color-scheme: dark;
+    --color-primary: #60a5fa;
+    --color-primary-container: #1e3a8a;
+    --color-on-primary: #0f172a;
+    --color-on-primary-container: #dbeafe;
 
-    --color-secondary: #bbc5ec;
-    --color-secondary-container: #3b4666;
-    --color-on-secondary: #252f4d;
-    --color-on-secondary-container: #dbe1ff;
+    --color-secondary: #94a3b8;
+    --color-secondary-container: #1e293b;
+    --color-on-secondary: #0f172a;
+    --color-on-secondary-container: #e2e8f0;
 
-    --color-tertiary: #ffb783;
-    --color-tertiary-container: #713700;
-    --color-on-tertiary: #4a2100;
-    --color-on-tertiary-container: #ffdcc5;
+    --color-tertiary: #fbbf24;
+    --color-tertiary-container: #78350f;
+    --color-on-tertiary: #451a03;
+    --color-on-tertiary-container: #fef3c7;
 
-    --color-error: #ffb4ab;
-    --color-error-container: #93000a;
-    --color-on-error: #690005;
-    --color-on-error-container: #ffdad6;
+    --color-error: #f87171;
+    --color-error-container: #7f1d1d;
+    --color-on-error: #450a0a;
+    --color-on-error-container: #fee2e2;
 
-    --color-background: #111315;
-    --color-on-background: #e1e2e4;
-    --color-surface: #111315;
-    --color-surface-dim: #111315;
-    --color-surface-bright: #37393b;
-    --color-surface-variant: #444651;
-    --color-on-surface: #e1e2e4;
-    --color-on-surface-variant: #c4c6d3;
-    --color-outline: #8e909d;
-    --color-outline-variant: #444651;
+    --color-background: #0f1115;
+    --color-on-background: #f1f5f9;
+    --color-surface: #0f1115;
+    --color-surface-dim: #0f1115;
+    --color-surface-bright: #1e2532;
+    --color-surface-variant: #252e3f;
+    --color-on-surface: #f1f5f9;
+    --color-on-surface-variant: #94a3b8;
+    --color-outline: #94a3b8;
+    --color-outline-variant: #2d3748;
     
-    --color-surface-container-lowest: #0c0e10;
-    --color-surface-container-low: #191c1e;
-    --color-surface-container: #1d2023;
-    --color-surface-container-high: #282a2d;
-    --color-surface-container-highest: #333538;
+    --color-surface-container-lowest: #161b24;
+    --color-surface-container-low: #1e2532;
+    --color-surface-container: #1e2532;
+    --color-surface-container-high: #262f40;
+    --color-surface-container-highest: #2d3748;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
   }
 
   body {
     @apply bg-background text-on-background transition-colors duration-300;
     font-family: 'Inter', sans-serif;
   }
+
+  /* Tránh iOS Safari tự động zoom khi focus input/textarea/select < 16px */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Scrollbar Utilities */
+.hide-scrollbar,
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.custom-scrollbar,
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar,
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track,
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(116, 118, 131, 0.35);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(116, 118, 131, 0.6);
+}
+
+/* Dark Mode Scrollbar: làm tối thanh cuộn, tránh vệt trắng chói mắt */
+.dark,
+.dark *,
+.dark .custom-scrollbar,
+.dark .scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #2d3748 transparent;
+}
+.dark ::-webkit-scrollbar,
+.dark .custom-scrollbar::-webkit-scrollbar,
+.dark .scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.dark ::-webkit-scrollbar-track,
+.dark .custom-scrollbar::-webkit-scrollbar-track,
+.dark .scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dark ::-webkit-scrollbar-thumb,
+.dark .custom-scrollbar::-webkit-scrollbar-thumb,
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #2d3748;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb:hover,
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 .editorial-anchor {
@@ -104,7 +204,7 @@
 }
 
 .ambient-shadow {
-  box-shadow: 0 24px 40px -10px rgba(25, 28, 30, 0.05);
+  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
 }
 
 .material-symbols-outlined {

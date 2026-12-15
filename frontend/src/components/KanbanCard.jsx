@@ -1,8 +1,10 @@
 //frontend/src/components/KanbanCard.jsx
+import StatusSelect from "./ui/StatusSelect";
+
 const priorityConfig = {
-  HIGH: "bg-error-container text-on-error-container",
-  MEDIUM: "bg-tertiary-container text-on-tertiary-container",
-  LOW: "bg-secondary-fixed-dim text-on-secondary-fixed-variant",
+  HIGH: "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/20",
+  MEDIUM: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+  LOW: "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20",
 };
 
 /**
@@ -33,24 +35,24 @@ export default function KanbanCard({
   const isManagement = userRole === "PO" || userRole === "SM";
   return (
     <div
-      className={`group bg-surface-container-lowest p-4 rounded-xl shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer ${
-        done ? "border-l-4 border-emerald-500/20 opacity-80" : ""
-      } ${!done && priority === "HIGH" && progress !== undefined ? "ring-1 ring-primary/10" : ""}`}
+      className={`group bg-surface-container-lowest p-3.5 rounded-lg border border-outline-variant/60 shadow-2xs hover:border-primary/40 transition-colors cursor-pointer ${
+        done ? "opacity-80" : ""
+      }`}
     >
       {/* Header row */}
-      <div className="flex justify-between items-start mb-3">
+      <div className="flex justify-between items-start mb-2.5">
         <div className="flex items-center gap-2">
           <span
-            className={`text-[10px] font-black font-mono uppercase tracking-widest ${
-              done ? "text-outline line-through" : progress !== undefined ? "text-primary" : "text-outline"
+            className={`text-[11px] font-medium font-mono ${
+              done ? "text-outline line-through" : "text-on-surface-variant"
             }`}
           >
             {id?.slice(-6) || "STORY"}
           </span>
 
-          {/* Edit/Delete Actions for Management */}
+          {/* Edit/Delete Actions for Management (hiện rõ trên mobile, hover trên desktop) */}
           {isManagement && (
-            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
               <button 
                 onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, priority, status }); }}
                 className="p-1 hover:bg-surface-container-high rounded text-on-surface-variant transition-colors"
@@ -132,41 +134,10 @@ export default function KanbanCard({
             </div>
           )}
           
-          {done ? (
-            <div className="flex gap-3 items-center">
-              <div className="text-[10px] font-bold text-emerald-600/70">COMPLETED</div>
-              {isManagement && (
-                <button 
-                  onClick={(e) => { e.stopPropagation(); onStatusUpdate("TODO"); }} 
-                  className="text-[10px] font-bold px-2 py-1 bg-surface rounded hover:bg-surface-dim hover:text-primary transition-colors text-outline"
-                >
-                  REOPEN
-                </button>
-              )}
-            </div>
-          ) : status === 'TODO' ? (
-            isManagement ? (
-              <button 
-                onClick={(e) => { e.stopPropagation(); onStatusUpdate("IN_PROGRESS"); }} 
-                className="text-[10px] font-bold px-3 py-1 bg-primary text-white rounded-md hover:bg-primary/90 transition-colors"
-              >
-                START
-              </button>
-            ) : (
-              <div className="text-[10px] font-bold text-outline">TO DO</div>
-            )
-          ) : (
-            isManagement ? (
-              <button 
-                onClick={(e) => { e.stopPropagation(); onStatusUpdate("DONE"); }} 
-                className="text-[10px] font-bold px-3 py-1 bg-emerald-500 text-white rounded-md hover:bg-emerald-600 transition-colors"
-              >
-                COMPLETE
-              </button>
-            ) : (
-              <div className="text-[10px] font-bold text-primary">IN PROGRESS</div>
-            )
-          )}
+          <StatusSelect
+            value={status || (done ? "DONE" : "TODO")}
+            onChange={(nextStatus) => onStatusUpdate?.(nextStatus)}
+          />
         </div>
       </div>
     </div>

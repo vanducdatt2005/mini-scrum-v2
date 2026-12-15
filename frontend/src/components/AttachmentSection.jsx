@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { getAttachments, uploadAttachment, deleteAttachment, resolveFileUrl } from '../services/api';
 import { toast } from 'react-hot-toast';
+import ImageLightbox from './ui/ImageLightbox';
 
 const MAX_FILE_SIZE_MB = 10;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
@@ -254,41 +255,30 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
   };
 
   return (
-    <div className="mt-4 border-t border-outline-variant/20 pt-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div>
-          <h4 className="text-sm font-bold text-on-surface flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-primary">perm_media</span>
-            <span>Media &amp; Tệp đính kèm ({attachments.length})</span>
-          </h4>
-          <p className="text-[11px] text-on-surface-variant/80 mt-0.5">
-            Hỗ trợ ảnh (JPG, PNG, GIF, WEBP), video (MP4, WEBM, MOV), audio (MP3, WAV, OGG, M4A) &amp; PDF — tối đa {MAX_FILE_SIZE_MB} MB/tệp
-          </p>
-        </div>
+    <div className="border-t border-outline-variant/40 dark:border-[#2d3748] pt-4">
+      {/* Hidden input dùng chung cho Dropzone & Mobile Tap */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={`image/*,${ACCEPT_ATTR}`}
+        className="hidden"
+        onChange={handleFileChange}
+        disabled={uploading}
+      />
 
-        <label
-          className={`cursor-pointer inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-primary text-white hover:bg-primary/90 shadow-sm transition-all ${
-            uploading ? 'opacity-60 pointer-events-none' : ''
-          }`}
-        >
-          <span className={`material-symbols-outlined text-[17px] ${uploading ? 'animate-spin' : ''}`}>
-            {uploading ? 'sync' : 'upload_file'}
-          </span>
-          <span>{uploading ? 'Đang tải lên...' : 'Chọn tệp media'}</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept={ACCEPT_ATTR}
-            className="hidden"
-            onChange={handleFileChange}
-            disabled={uploading}
-          />
-        </label>
+      {/* Header gọn */}
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <h4 className="text-sm font-bold text-on-surface flex items-center gap-2">
+          <span className="material-symbols-outlined text-[18px] text-primary">perm_media</span>
+          <span>Media &amp; Tệp đính kèm ({attachments.length})</span>
+        </h4>
+        <span className="text-[11px] text-on-surface-variant hidden sm:inline">
+          Ảnh, Video, Audio, PDF • Tối đa {MAX_FILE_SIZE_MB} MB
+        </span>
       </div>
 
-      {/* Dropzone kéo-thả trực tiếp (AC1) */}
+      {/* 1 Dropzone duy nhất gọn gàng (bỏ nút Chọn tệp trùng lặp) */}
       <div
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
@@ -303,27 +293,34 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
             fileInputRef.current?.click();
           }
         }}
-        className={`mb-4 rounded-2xl border-2 border-dashed p-5 text-center cursor-pointer transition-all ${
+        className={`mb-3 rounded-lg border border-dashed px-4 py-3.5 min-h-[56px] flex items-center justify-between gap-3 cursor-pointer transition-colors ${
           isDragging
-            ? 'border-primary bg-primary/10 ring-4 ring-primary/15 scale-[1.01]'
-            : 'border-outline-variant/40 bg-surface-container-low/60 hover:border-primary/50 hover:bg-primary/[0.03]'
+            ? 'border-primary bg-primary/10'
+            : 'border-outline-variant/70 dark:border-[#2d3748] bg-surface-container-low/50 dark:bg-[#1e2532] hover:border-primary/50'
         } ${uploading ? 'opacity-60 pointer-events-none' : ''}`}
       >
-        <div className="flex flex-col items-center gap-1.5">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${isDragging ? 'bg-primary text-white' : 'bg-primary/10 text-primary'}`}>
-            <span className="material-symbols-outlined text-xl">
-              {uploading ? 'cloud_sync' : 'cloud_upload'}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${isDragging ? 'bg-primary text-on-primary' : 'bg-primary/10 text-primary'}`}>
+            <span className={`material-symbols-outlined text-[18px] ${uploading ? 'animate-spin' : ''}`}>
+              {uploading ? 'sync' : 'cloud_upload'}
             </span>
           </div>
-          <p className="text-xs font-bold text-on-surface">
-            {isDragging
-              ? 'Thả tệp media vào đây để tải lên...'
-              : 'Kéo thả ảnh, video, audio hoặc PDF vào đây, hoặc nhấn để chọn tệp'}
-          </p>
-          <span className="text-[11px] text-on-surface-variant/75">
-            Hiển thị xem trước trực tiếp ngay sau khi tải lên
-          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-on-surface truncate">
+              {uploading
+                ? 'Đang tải tệp lên...'
+                : isDragging
+                ? 'Thả tệp vào đây để tải lên...'
+                : 'Kéo thả hoặc nhấn để đính kèm ảnh, video, audio, PDF'}
+            </p>
+            <p className="text-[11px] text-on-surface-variant">
+              Tối đa {MAX_FILE_SIZE_MB} MB/tệp • Xem trước trực tiếp
+            </p>
+          </div>
         </div>
+        <span className="shrink-0 px-3 py-1.5 rounded-md bg-surface-container-lowest dark:bg-[#161b24] border border-outline-variant/60 dark:border-[#2d3748] text-xs font-semibold text-on-surface">
+          Chọn tệp
+        </span>
       </div>
 
       {/* Thông báo lỗi rõ ràng khi sai định dạng / quá dung lượng (AC2) */}
@@ -500,17 +497,25 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
         </div>
       )}
 
-      {/* Modal Lightbox xem trước trực tiếp phóng to (Ảnh / Video / PDF) */}
-      {previewItem && (
+      {/* Lightbox xem ảnh toàn màn hình (Zoom + nút đóng >= 44px) */}
+      <ImageLightbox
+        isOpen={previewItem?.kind === 'image'}
+        src={previewItem?.kind === 'image' ? previewItem.fullUrl : ''}
+        alt={previewItem?.fileName}
+        onClose={() => setPreviewItem(null)}
+      />
+
+      {/* Modal xem trước Video / PDF */}
+      {previewItem && previewItem.kind !== 'image' && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs"
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="bg-surface-container-lowest rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-white/10"
+            className="bg-surface-container-lowest rounded-xl max-w-4xl w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-lg border border-outline-variant/25"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-outline-variant/15 flex items-center justify-between gap-3">
+            <div className="px-4 py-3 border-b border-outline-variant/15 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="material-symbols-outlined text-primary text-lg">
                   {getFileIcon(previewItem.kind)}
@@ -527,14 +532,14 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
                   href={previewItem.fullUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors"
+                  className="min-h-[40px] inline-flex items-center px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
                 >
-                  Tải / Mở tab mới
+                  Mở tab mới
                 </a>
                 <button
                   type="button"
                   onClick={() => setPreviewItem(null)}
-                  className="p-1.5 rounded-full hover:bg-surface-container-high text-on-surface-variant"
+                  className="w-11 h-11 rounded-lg hover:bg-surface-container-high text-on-surface-variant flex items-center justify-center cursor-pointer"
                   title="Đóng xem trước"
                 >
                   <span className="material-symbols-outlined">close</span>
@@ -543,26 +548,19 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
             </div>
 
             <div className="flex-1 bg-black/90 flex items-center justify-center p-4 overflow-auto min-h-[300px]">
-              {previewItem.kind === 'image' && (
-                <img
-                  src={previewItem.fullUrl}
-                  alt={previewItem.fileName}
-                  className="max-w-full max-h-[75vh] object-contain rounded-lg"
-                />
-              )}
               {previewItem.kind === 'video' && (
                 <video
                   src={previewItem.fullUrl}
                   controls
                   autoPlay
-                  className="max-w-full max-h-[75vh] rounded-lg"
+                  className="max-w-full max-h-[75dvh] rounded-lg"
                 />
               )}
               {previewItem.kind === 'pdf' && (
                 <iframe
                   src={previewItem.fullUrl}
                   title={previewItem.fileName}
-                  className="w-full h-[75vh] rounded-lg bg-white"
+                  className="w-full h-[75dvh] rounded-lg bg-white"
                 />
               )}
             </div>
@@ -573,11 +571,11 @@ export default function AttachmentSection({ entityId, entityType = 'task' }) {
       {/* Modal xác nhận xóa tệp đính kèm (AC3) */}
       {pendingDelete && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+          className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
           onClick={() => !deleting && setPendingDelete(null)}
         >
           <div
-            className="bg-surface-container-lowest border border-outline-variant/20 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4"
+            className="bg-surface-container-lowest border border-outline-variant/25 rounded-xl w-full max-w-md p-5 shadow-lg space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">

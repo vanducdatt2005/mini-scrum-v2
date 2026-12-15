@@ -355,7 +355,7 @@ export default function QuickDailyStandupForm({
     // ========================================================
     if (loadingToday && !submittedStandup) {
         return (
-            <div className={`bg-surface-container rounded-[28px] md:rounded-[36px] p-10 border border-outline-variant/15 flex flex-col items-center justify-center min-h-[300px] ${className}`}>
+            <div className={`bg-surface-container rounded-xl p-8 border border-outline-variant/20 flex flex-col items-center justify-center min-h-[260px] ${className}`}>
                 <div className="w-10 h-10 border-3 border-primary/20 border-t-primary rounded-full animate-spin mb-4" />
                 <p className="text-xs font-bold text-on-surface-variant/70 uppercase tracking-wider">
                     Đang kiểm tra trạng thái Daily hôm nay...
@@ -369,7 +369,7 @@ export default function QuickDailyStandupForm({
     // ========================================================
     if (sprintStatus && sprintStatus !== 'ACTIVE') {
         return (
-            <div className={`bg-amber-500/10 border border-amber-500/20 rounded-[28px] p-6 md:p-8 text-center ${className}`}>
+            <div className={`bg-amber-500/10 border border-amber-500/20 rounded-xl p-6 md:p-8 text-center ${className}`}>
                 <div className="w-14 h-14 bg-amber-500/20 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
                     <span className="material-symbols-outlined text-3xl">pause_circle</span>
                 </div>
@@ -395,7 +395,7 @@ export default function QuickDailyStandupForm({
         const isCurrentlyBlocked = Boolean(submittedStandup.blocked);
 
         return (
-            <div className={`bg-surface-container rounded-[28px] md:rounded-[36px] p-6 md:p-8 border border-outline-variant/15 shadow-lg relative overflow-hidden ${className}`}>
+            <div className={`bg-surface-container-lowest rounded-xl p-5 md:p-6 border border-outline-variant/20 shadow-xs relative overflow-hidden ${className}`}>
                 {/* Toast Notification */}
                 {toast && (
                     <div className="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl bg-emerald-600 text-white animate-in slide-in-from-top-3 duration-300">
@@ -407,11 +407,8 @@ export default function QuickDailyStandupForm({
                     </div>
                 )}
 
-                {/* Decorative background glow */}
-                <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
                 {/* Banner Thông báo trạng thái Đã gửi hôm nay */}
-                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 md:p-5 rounded-2xl md:rounded-3xl mb-6 border transition-all ${
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl mb-5 border transition-colors ${
                     isCurrentlyBlocked 
                         ? 'bg-red-500/10 border-red-500/25' 
                         : 'bg-emerald-500/10 border-emerald-500/25'
@@ -469,7 +466,7 @@ export default function QuickDailyStandupForm({
                     <button
                         type="button"
                         onClick={handleStartEdit}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-surface-container-lowest hover:bg-white text-primary border border-primary/25 rounded-xl font-bold text-xs shadow-sm hover:shadow transition-all active:scale-95 shrink-0 cursor-pointer"
+                        className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 bg-surface-container-lowest hover:bg-surface-container-low text-primary border border-primary/25 rounded-lg font-semibold text-xs shadow-xs transition-colors shrink-0 cursor-pointer"
                     >
                         <span className="material-symbols-outlined text-base">edit</span>
                         <span>Chỉnh sửa</span>
@@ -567,7 +564,7 @@ export default function QuickDailyStandupForm({
     // FORM NHẬP LIỆU / CHỈNH SỬA CHÍNH (3 FIELDS + BLOCK TOGGLE)
     // ========================================================
     return (
-        <div className={`bg-surface-container rounded-[28px] md:rounded-[36px] p-6 md:p-8 border border-outline-variant/15 shadow-xl shadow-surface-variant/5 relative overflow-hidden ${className}`}>
+        <div className={`bg-surface-container-lowest dark:bg-[#161b24] rounded-xl p-4 sm:p-6 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs relative overflow-hidden ${className}`}>
             {/* Toast Notification */}
             {toast && (
                 <div className="fixed top-6 right-6 z-[200] flex items-center gap-3 px-6 py-4 rounded-2xl shadow-2xl bg-emerald-600 text-white animate-in slide-in-from-top-3 duration-300">
@@ -641,7 +638,7 @@ export default function QuickDailyStandupForm({
                 <div>
                     <label 
                         htmlFor="yesterday_work"
-                        className="block text-xs font-black text-on-surface-variant uppercase tracking-wider mb-2 ml-1"
+                        className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5"
                     >
                         1. Hôm qua bạn đã hoàn thành việc gì? <span className="text-error font-bold">*</span>
                     </label>
@@ -658,10 +655,10 @@ export default function QuickDailyStandupForm({
                         }}
                         onKeyDown={handleKeyDown}
                         placeholder="Ví dụ: Đã hoàn thành API phân quyền và viết tài liệu REST endpoints..."
-                        className={`w-full bg-surface-container-lowest border rounded-2xl p-4 text-sm font-medium transition-all outline-none resize-none placeholder:text-on-surface-variant/40 placeholder:font-normal ${
+                        className={`w-full bg-surface-container-low/70 dark:bg-[#1e2532] border rounded-lg p-3.5 text-base md:text-sm text-on-surface font-medium transition-colors outline-none resize-none placeholder:text-on-surface-variant/60 placeholder:font-normal ${
                             errors.yesterday_work
-                                ? 'border-error ring-2 ring-error/20 bg-error-container/5'
-                                : 'border-outline-variant/25 focus:border-primary focus:ring-4 focus:ring-primary/10'
+                                ? 'border-error ring-2 ring-error/20'
+                                : 'border-outline-variant/60 dark:border-[#2d3748] focus:border-primary focus:ring-2 focus:ring-primary/15'
                         }`}
                     />
                     {errors.yesterday_work && (
@@ -676,7 +673,7 @@ export default function QuickDailyStandupForm({
                 <div>
                     <label 
                         htmlFor="today_plan"
-                        className="block text-xs font-black text-on-surface-variant uppercase tracking-wider mb-2 ml-1"
+                        className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1.5"
                     >
                         2. Hôm nay bạn dự định làm gì? <span className="text-error font-bold">*</span>
                     </label>
@@ -692,10 +689,10 @@ export default function QuickDailyStandupForm({
                         }}
                         onKeyDown={handleKeyDown}
                         placeholder="Ví dụ: Tích hợp Quick Daily Form vào giao diện Sprint Board và viết Unit Test..."
-                        className={`w-full bg-surface-container-lowest border rounded-2xl p-4 text-sm font-medium transition-all outline-none resize-none placeholder:text-on-surface-variant/40 placeholder:font-normal ${
+                        className={`w-full bg-surface-container-low/70 dark:bg-[#1e2532] border rounded-lg p-3.5 text-base md:text-sm text-on-surface font-medium transition-colors outline-none resize-none placeholder:text-on-surface-variant/60 placeholder:font-normal ${
                             errors.today_plan
-                                ? 'border-error ring-2 ring-error/20 bg-error-container/5'
-                                : 'border-outline-variant/25 focus:border-primary focus:ring-4 focus:ring-primary/10'
+                                ? 'border-error ring-2 ring-error/20'
+                                : 'border-outline-variant/60 dark:border-[#2d3748] focus:border-primary focus:ring-2 focus:ring-primary/15'
                         }`}
                     />
                     {errors.today_plan && (
@@ -708,22 +705,22 @@ export default function QuickDailyStandupForm({
 
                 {/* TRƯỜNG 3: Khó khăn / Vướng mắc (Blockers) + Quick Chip */}
                 <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2 ml-1">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1.5">
                         <label 
                             htmlFor="blockers"
-                            className="text-xs font-black text-on-surface-variant uppercase tracking-wider"
+                            className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider"
                         >
-                            3. Bạn có gặp khó khăn/vướng mắc nào không? <span className="text-error font-bold">*</span>
+                            3. Khó khăn / vướng mắc? <span className="text-error font-bold whitespace-nowrap">*</span>
                         </label>
 
                         {/* Nút Quick Chip 1 chạm điền "Không có" */}
                         <button
                             type="button"
                             onClick={handleQuickChipNoBlocker}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 rounded-full text-xs font-bold transition-colors border border-emerald-500/25 active:scale-95 cursor-pointer"
+                            className="w-fit inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 rounded-md text-xs font-semibold transition-colors border border-emerald-500/25 cursor-pointer"
                             title="Nhấn để tự động điền 'Không có'"
                         >
-                            <span className="material-symbols-outlined text-sm text-emerald-600">check</span>
+                            <span className="material-symbols-outlined text-[15px]">check</span>
                             <span>Không có vướng mắc</span>
                         </button>
                     </div>
@@ -740,10 +737,10 @@ export default function QuickDailyStandupForm({
                         }}
                         onKeyDown={handleKeyDown}
                         placeholder="Mô tả khó khăn cần hỗ trợ, hoặc bấm nút 'Không có vướng mắc' phía trên..."
-                        className={`w-full bg-surface-container-lowest border rounded-2xl p-4 text-sm font-medium transition-all outline-none resize-none placeholder:text-on-surface-variant/40 placeholder:font-normal ${
+                        className={`w-full bg-surface-container-low/70 dark:bg-[#1e2532] border rounded-lg p-3.5 text-base md:text-sm text-on-surface font-medium transition-colors outline-none resize-none placeholder:text-on-surface-variant/60 placeholder:font-normal ${
                             errors.blockers
-                                ? 'border-error ring-2 ring-error/20 bg-error-container/5'
-                                : 'border-outline-variant/25 focus:border-primary focus:ring-4 focus:ring-primary/10'
+                                ? 'border-error ring-2 ring-error/20'
+                                : 'border-outline-variant/60 dark:border-[#2d3748] focus:border-primary focus:ring-2 focus:ring-primary/15'
                         }`}
                     />
                     {errors.blockers && (
@@ -757,10 +754,10 @@ export default function QuickDailyStandupForm({
                 {/* ======================================================== */}
                 {/* PHẦN 4: NÚT GẠT CỜ "ĐANG KẸT" (BLOCKED) & LÝ DO NGẮN (AC1, AC2) */}
                 {/* ======================================================== */}
-                <div className={`p-4 md:p-5 rounded-2xl border transition-all duration-300 ${
+                <div className={`p-4 rounded-xl border transition-colors ${
                     blocked 
-                        ? 'bg-red-500/10 border-red-500/30 shadow-sm shadow-red-500/10' 
-                        : 'bg-surface-container-low/60 border-outline-variant/15 hover:border-outline-variant/30'
+                        ? 'bg-red-500/10 border-red-500/35' 
+                        : 'bg-surface-container-low/60 dark:bg-[#1e2532] border-outline-variant/60 dark:border-[#2d3748]'
                 }`}>
                     <div className="flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
@@ -836,10 +833,10 @@ export default function QuickDailyStandupForm({
                                 }}
                                 onKeyDown={handleKeyDown}
                                 placeholder="Ví dụ: Chờ API xác thực từ team Backend, vướng quyền truy cập DB production..."
-                                className={`w-full bg-surface-container-lowest border rounded-2xl p-3.5 text-sm font-medium transition-all outline-none resize-none placeholder:text-on-surface-variant/40 placeholder:font-normal ${
+                                className={`w-full bg-surface-container-lowest dark:bg-[#161b24] border rounded-lg p-3.5 text-base md:text-sm text-on-surface font-medium transition-colors outline-none resize-none placeholder:text-on-surface-variant/60 placeholder:font-normal ${
                                     errors.blocker_note
-                                        ? 'border-error ring-2 ring-error/20 bg-error-container/5'
-                                        : 'border-red-500/30 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
+                                        ? 'border-error ring-2 ring-error/20'
+                                        : 'border-red-500/35 focus:border-red-500 focus:ring-2 focus:ring-red-500/15'
                                 }`}
                             />
                             {errors.blocker_note && (
@@ -856,16 +853,16 @@ export default function QuickDailyStandupForm({
                 {/* PHẦN 5: CÂU HỎI PHỤ VUI NHỘN NGẪU NHIÊN (30% CHANCE - OPTIONAL) */}
                 {/* ======================================================== */}
                 {funPromptQuestion && (
-                    <div className="p-4 md:p-5 rounded-2xl border-2 border-dashed border-violet-400/40 bg-gradient-to-br from-violet-500/8 via-fuchsia-500/5 to-sky-500/8 transition-all animate-in fade-in duration-300">
+                    <div className="p-4 rounded-xl border border-dashed border-violet-400/50 bg-violet-500/5 transition-colors">
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                             <label
                                 htmlFor="fun_prompt_answer"
-                                className="text-xs md:text-sm font-bold text-violet-900 dark:text-violet-200 flex items-center gap-2"
+                                className="text-xs md:text-sm font-semibold text-violet-900 dark:text-violet-200 flex items-center gap-2"
                             >
                                 <span className="text-base">☕</span>
                                 <span>{funPromptQuestion}</span>
                             </label>
-                            <span className="px-2.5 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[11px] font-medium">
                                 ✨ Không bắt buộc
                             </span>
                         </div>
@@ -876,7 +873,7 @@ export default function QuickDailyStandupForm({
                             onChange={(e) => setFunPromptAnswer(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="Chia sẻ nhanh 1 câu cho vui (bỏ trống cũng gửi bình thường)..."
-                            className="w-full bg-surface-container-lowest/90 border border-violet-300/40 dark:border-violet-500/30 rounded-xl px-4 py-3 text-sm font-medium text-on-surface outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10 transition-all placeholder:text-on-surface-variant/45 placeholder:font-normal"
+                            className="w-full min-h-[44px] bg-surface-container-lowest dark:bg-[#1e2532] border border-violet-400/40 dark:border-violet-500/30 rounded-lg px-3.5 py-2 text-base md:text-sm font-medium text-on-surface outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/15 transition-colors placeholder:text-on-surface-variant/60 placeholder:font-normal"
                         />
                     </div>
                 )}
@@ -884,24 +881,24 @@ export default function QuickDailyStandupForm({
                 {/* ======================================================== */}
                 {/* PHẦN 6: BỘ CHỌN CẢM XÚC (MOOD EMOJI - AC1 OPTIONAL)      */}
                 {/* ======================================================== */}
-                <div className="p-4 rounded-2xl bg-surface-container-low/60 border border-outline-variant/15">
+                <div className="p-4 rounded-xl bg-surface-container-low/60 dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748]">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <label className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                        <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
                             <span>Tâm trạng hôm nay của bạn?</span>
-                            <span className="text-[11px] font-medium text-on-surface-variant/75">(Không bắt buộc)</span>
+                            <span className="text-[11px] font-normal text-on-surface-variant">(Không bắt buộc)</span>
                         </label>
                         {mood && (
                             <button
                                 type="button"
                                 onClick={() => setMood(null)}
-                                className="text-[11px] font-semibold text-on-surface-variant/70 hover:text-on-surface underline underline-offset-2 cursor-pointer"
+                                className="text-xs font-medium text-on-surface-variant hover:text-on-surface underline underline-offset-2 cursor-pointer"
                             >
                                 Bỏ chọn
                             </button>
                         )}
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {MOOD_OPTIONS.map(item => {
                             const isSelected = mood === item.key;
                             return (
@@ -910,14 +907,14 @@ export default function QuickDailyStandupForm({
                                     type="button"
                                     aria-pressed={isSelected}
                                     onClick={() => setMood(prev => (prev === item.key ? null : item.key))}
-                                    className={`px-3 py-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-2.5 text-left ${
+                                    className={`min-h-[46px] px-3 py-2.5 rounded-lg border transition-colors cursor-pointer flex items-center gap-2 text-left ${
                                         isSelected
-                                            ? `${item.activeClass} font-bold shadow-sm scale-[1.01]`
-                                            : 'border-outline-variant/20 bg-surface-container-lowest hover:bg-surface-container hover:border-outline-variant/40 text-on-surface-variant'
+                                            ? `${item.activeClass} font-semibold`
+                                            : 'border-outline-variant/60 dark:border-[#2d3748] bg-surface-container-lowest dark:bg-[#161b24] hover:border-primary/40 text-on-surface-variant'
                                     }`}
                                 >
-                                    <span className="text-2xl leading-none shrink-0">{item.emoji}</span>
-                                    <span className="text-xs font-bold leading-snug">{item.label}</span>
+                                    <span className="text-xl leading-none shrink-0">{item.emoji}</span>
+                                    <span className="text-xs font-semibold leading-snug">{item.label}</span>
                                 </button>
                             );
                         })}
@@ -925,27 +922,27 @@ export default function QuickDailyStandupForm({
                 </div>
 
                 {/* Submit button & Shortcut hint */}
-                <div className="pt-2">
+                <div className="pt-1">
                     <button
                         type="submit"
                         disabled={submitting}
-                        className={`w-full font-black py-4 px-6 rounded-2xl transition-all flex items-center justify-center gap-2.5 shadow-lg active:scale-[0.99] disabled:opacity-50 cursor-pointer ${
+                        className={`w-full min-h-[44px] font-bold py-2.5 px-5 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer text-sm ${
                             submittedStandup && isEditing
-                                ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20 hover:shadow-amber-600/30'
-                                : 'bg-primary hover:bg-primary/95 text-on-primary shadow-primary/20 hover:shadow-primary/30'
+                                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                : 'bg-primary hover:bg-primary/90 text-on-primary'
                         }`}
                     >
                         {submitting ? (
                             <>
-                                <div className="w-5 h-5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                                <span>{submittedStandup && isEditing ? 'ĐANG CẬP NHẬT...' : 'ĐANG GỬI BÁO CÁO...'}</span>
+                                <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                                <span>{submittedStandup && isEditing ? 'Đang cập nhật...' : 'Đang gửi báo cáo...'}</span>
                             </>
                         ) : (
                             <>
-                                <span className="material-symbols-outlined text-xl">
+                                <span className="material-symbols-outlined text-lg">
                                     {submittedStandup && isEditing ? 'save' : 'send'}
                                 </span>
-                                <span>{submittedStandup && isEditing ? 'CẬP NHẬT DAILY' : 'GỬI DAILY STANDUP'}</span>
+                                <span>{submittedStandup && isEditing ? 'Cập nhật Daily' : 'Gửi Daily Standup'}</span>
                             </>
                         )}
                     </button>

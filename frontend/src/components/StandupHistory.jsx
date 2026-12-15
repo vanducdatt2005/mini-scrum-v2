@@ -37,7 +37,7 @@ export default function StandupHistory({ standups, members, isMoodAnonymous = fa
 
     if (standups.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center py-20 bg-surface-container-low/20 rounded-[40px] border-2 border-dashed border-outline-variant/20 italic text-on-surface-variant/40 group">
+            <div className="flex flex-col items-center justify-center py-16 bg-surface-container-low/20 rounded-xl border border-dashed border-outline-variant/25 text-on-surface-variant/60 group">
                 <span className="material-symbols-outlined text-6xl mb-4 group-hover:scale-110 transition-transform duration-500">history_toggle_off</span>
                 <p className="font-medium text-lg">Chưa có dữ liệu lịch sử stand-up.</p>
                 <p className="text-sm">Hãy bắt đầu cập nhật tiến độ công việc hôm nay!</p>
@@ -53,7 +53,7 @@ export default function StandupHistory({ standups, members, isMoodAnonymous = fa
                 const isExpanded = expandedDates[date] !== false; // Default expanded
 
                 return (
-                    <div key={date} className="bg-surface-container-lowest rounded-[32px] border border-outline-variant/10 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                    <div key={date} className="bg-surface-container-lowest rounded-xl border border-outline-variant/20 shadow-xs overflow-hidden transition-colors">
                         {/* Date Header */}
                         <button 
                             onClick={() => toggleDate(date)}
@@ -92,7 +92,7 @@ export default function StandupHistory({ standups, members, isMoodAnonymous = fa
                                         <div className="absolute left-3 top-0 bottom-0 w-0.5 bg-outline-variant/10 group-last/item:bottom-auto group-last/item:h-8" />
                                         <div className="absolute left-[7px] top-8 w-2.5 h-2.5 rounded-full bg-primary border-4 border-surface shadow-sm" />
 
-                                        <div className={`rounded-[20px] md:rounded-3xl p-4 md:p-6 transition-all ${
+                                        <div className={`rounded-xl p-4 md:p-5 transition-colors ${
                                             log.blocked 
                                                 ? (log.blockerStatus === 'CLOSED'
                                                     ? 'bg-emerald-500/5 border border-emerald-500/30'
@@ -178,13 +178,13 @@ export default function StandupHistory({ standups, members, isMoodAnonymous = fa
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4">
                                                 <div className="space-y-1">
                                                     <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-2 opacity-70">Yesterday</p>
-                                                    <div className="bg-white/50 rounded-xl p-3 text-sm text-on-surface/80 leading-relaxed italic border border-outline-variant/5 min-h-[60px]">
+                                                    <div className="bg-surface-container-low rounded-lg p-3 text-sm text-on-surface/85 leading-relaxed border border-outline-variant/15 min-h-[60px]">
                                                         {log.yesterdayWork || log.yesterday || '(Không có nội dung)'}
                                                     </div>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-2 opacity-70">Today</p>
-                                                    <div className="bg-white/80 rounded-xl p-3 text-sm text-on-surface/90 font-medium leading-relaxed border border-primary/5 min-h-[60px]">
+                                                    <p className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1.5 opacity-80">Today</p>
+                                                    <div className="bg-surface-container-low rounded-lg p-3 text-sm text-on-surface/90 font-medium leading-relaxed border border-primary/10 min-h-[60px]">
                                                         {log.todayPlan || log.today || '(Không có nội dung)'}
                                                     </div>
                                                 </div>

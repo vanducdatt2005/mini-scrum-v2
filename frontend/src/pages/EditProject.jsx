@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { updateProjectSettings } from '../services/standupService';
 import { toast } from 'react-hot-toast';
+import MainLayout from '../components/MainLayout';
+import { Badge, Button, Card, Input, Textarea } from '../components/ui/Primitives';
 
 export default function EditProject() {
   const { id } = useParams();
@@ -97,108 +99,102 @@ export default function EditProject() {
   };
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-surface">
-      <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-    </div>
+    <MainLayout activePage="Settings" projectId={id}>
+      <div className="py-24 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+      </div>
+    </MainLayout>
   );
 
   return (
-    <div className="min-h-screen bg-surface-container-lowest font-['Inter']">
-      <nav className="bg-surface-container h-16 flex items-center justify-between px-6 border-b border-outline-variant/10 sticky top-0 z-50">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary">
-            <span className="material-symbols-outlined text-lg">settings</span>
+    <MainLayout activePage="Settings" projectId={id}>
+      <div className="max-w-3xl mx-auto space-y-5">
+        {/* Top Breadcrumb */}
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-outline-variant/60 dark:border-[#2d3748]">
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="arrow_back"
+              onClick={() => navigate(`/projects/${id}/backlog`)}
+            >
+              Quay lại dự án
+            </Button>
+            <span className="text-xs text-on-surface-variant">/</span>
+            <span className="text-xs font-medium text-on-surface-variant">Cài đặt dự án</span>
           </div>
-          <span className="font-bold text-on-surface tracking-tight hidden sm:inline">Mini Scrum • Cài đặt Dự án</span>
         </div>
-        <button 
-          onClick={() => navigate(`/projects/${id}/backlog`)}
-          className="px-4 py-2 bg-surface text-primary border border-primary/20 rounded-xl text-xs font-bold hover:bg-primary/5 transition-all"
-        >
-          ← Quay lại Dự án
-        </button>
-      </nav>
 
-      <main className="max-w-3xl mx-auto py-8 md:py-16 px-4 md:px-6">
-        <div className="bg-white rounded-[2rem] md:rounded-[3rem] shadow-2xl shadow-surface-variant/5 border border-outline-variant/10 overflow-hidden">
-          <div className="p-8 md:p-12 border-b border-outline-variant/10 bg-surface-container-low">
-            <div className="flex flex-col md:flex-row md:items-center gap-6">
-              <div className="w-16 h-16 md:w-20 md:h-20 bg-primary/10 rounded-[1.5rem] flex items-center justify-center text-primary">
-                <span className="material-symbols-outlined text-3xl md:text-4xl">edit_note</span>
+        <Card padding="p-0 overflow-hidden">
+          <div className="p-5 md:p-6 border-b border-outline-variant/60 dark:border-[#2d3748] bg-surface-container-low/50 dark:bg-[#1e2532]/60">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary shrink-0">
+                <span className="material-symbols-outlined text-xl">edit_note</span>
               </div>
-              <div className="flex-1">
-                <h1 className="text-3xl md:text-4xl font-extrabold text-on-surface tracking-tighter mb-2">Chỉnh sửa dự án</h1>
-                <p className="text-sm md:text-base text-on-surface-variant font-medium opacity-70">
-                  Cập nhật tên, mục tiêu và mô tả để đội ngũ của bạn luôn đi đúng hướng.
+              <div className="min-w-0">
+                <h1 className="text-xl md:text-2xl font-bold text-on-surface tracking-tight font-['Manrope']">
+                  Cài đặt dự án
+                </h1>
+                <p className="text-xs md:text-sm text-on-surface-variant">
+                  Cập nhật thông tin và cấu hình làm việc cho đội ngũ.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="p-8 md:p-12">
-            <form onSubmit={handleSubmit} className="space-y-8">
-              <div className="space-y-3">
-                <label className="block text-xs font-black text-primary uppercase tracking-widest px-1">Tên dự án <span className="text-error">*</span></label>
-                <input
-                  name="name" 
-                  value={formData.name} 
-                  onChange={handleChange}
-                  placeholder="Ví dụ: Hệ thống quản lý kho"
-                  className="w-full bg-surface-container-low px-6 py-4 rounded-2xl border border-outline-variant/10 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-sm font-bold text-on-surface placeholder:text-on-surface-variant/30"
-                  required 
-                  disabled={submitLoading}
-                />
-              </div>
+          <div className="p-5 md:p-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <Input
+                label="Tên dự án *"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                placeholder="Ví dụ: Hệ thống quản lý kho"
+                required
+                disabled={submitLoading}
+              />
 
-              <div className="space-y-3">
-                <label className="block text-xs font-black text-primary uppercase tracking-widest px-1">Mục tiêu dự án (Goal)</label>
-                <textarea
-                  name="goal" 
-                  value={formData.goal} 
-                  onChange={handleChange}
-                  placeholder="Mục tiêu lớn nhất dự án muốn đạt được là gì?"
-                  className="w-full bg-surface-container-low px-6 py-4 rounded-2xl border border-outline-variant/10 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-sm font-medium text-on-surface placeholder:text-on-surface-variant/30 min-h-[120px] resize-none"
-                  disabled={submitLoading}
-                />
-              </div>
+              <Textarea
+                label="Mục tiêu dự án (Goal)"
+                name="goal"
+                value={formData.goal}
+                onChange={handleChange}
+                placeholder="Mục tiêu lớn nhất dự án muốn đạt được là gì?"
+                className="min-h-[100px]"
+                disabled={submitLoading}
+              />
 
-              <div className="space-y-3">
-                <label className="block text-xs font-black text-primary uppercase tracking-widest px-1">Mô tả chi tiết</label>
-                <textarea
-                  name="description" 
-                  value={formData.description} 
-                  onChange={handleChange}
-                  placeholder="Thêm các thông tin bổ sung về dự án..."
-                  className="w-full bg-surface-container-low px-6 py-4 rounded-2xl border border-outline-variant/10 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-sm font-medium text-on-surface placeholder:text-on-surface-variant/30 min-h-[160px] resize-none"
-                  disabled={submitLoading}
-                />
-              </div>
+              <Textarea
+                label="Mô tả chi tiết"
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                placeholder="Thêm các thông tin bổ sung về dự án..."
+                className="min-h-[120px]"
+                disabled={submitLoading}
+              />
 
               {/* Cấu hình Ẩn danh cảm xúc (Anonymous Mood - DoD) */}
-              <div className="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/15 flex items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                    isMoodAnonymous ? 'bg-violet-500/15 text-violet-600' : 'bg-primary/10 text-primary'
+              <div className="p-4 rounded-xl bg-surface-container-low/60 dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] flex items-start sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                    isMoodAnonymous ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : 'bg-primary/10 text-primary'
                   }`}>
-                    <span className="material-symbols-outlined text-xl">
+                    <span className="material-symbols-outlined text-lg">
                       {isMoodAnonymous ? 'visibility_off' : 'mood'}
                     </span>
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-black text-on-surface">
+                      <h3 className="text-sm font-bold text-on-surface">
                         Ẩn danh cảm xúc (Anonymous Mood)
                       </h3>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        isMoodAnonymous
-                          ? 'bg-violet-500/15 text-violet-700'
-                          : 'bg-surface-container-highest text-on-surface-variant'
-                      }`}>
+                      <Badge variant={isMoodAnonymous ? 'primary' : 'neutral'}>
                         {isMoodAnonymous ? 'Đang bật' : 'Đang tắt'}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="text-xs text-on-surface-variant/80 font-medium mt-1 leading-relaxed">
-                      Khi bật, biểu đồ Mood tuần chỉ hiển thị tổng số lượng cảm xúc mỗi ngày mà không hiển thị tên thành viên
+                    <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
+                      Khi bật, biểu đồ Mood tuần chỉ hiển thị tổng số lượng cảm xúc mỗi ngày mà không hiển thị tên thành viên.
                     </p>
                   </div>
                 </div>
@@ -209,42 +205,38 @@ export default function EditProject() {
                   aria-checked={isMoodAnonymous}
                   disabled={savingToggle || submitLoading}
                   onClick={handleToggleMoodAnonymous}
-                  className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
-                    isMoodAnonymous ? 'bg-violet-600' : 'bg-surface-container-highest'
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
+                    isMoodAnonymous ? 'bg-violet-600' : 'bg-surface-container-highest dark:bg-[#2d3748]'
                   }`}
                 >
                   <span
-                    className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
                       isMoodAnonymous ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </button>
               </div>
 
-              {/* US47: Cấu hình giờ nhắc nhẹ Daily Stand-up (Trong giờ Sprint Active +/- 15') */}
-              <div className="p-6 rounded-2xl bg-surface-container-low border border-outline-variant/15 space-y-4">
+              {/* US47: Cấu hình giờ nhắc nhẹ Daily Stand-up */}
+              <div className="p-4 rounded-xl bg-surface-container-low/60 dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] space-y-3.5">
                 <div className="flex items-start sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                      dailyReminderEnabled && dailyReminderTime ? 'bg-sky-500/15 text-sky-600' : 'bg-surface-container-highest text-on-surface-variant'
+                  <div className="flex items-start gap-3">
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                      dailyReminderEnabled && dailyReminderTime ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300' : 'bg-surface-container-highest dark:bg-[#161b24] text-on-surface-variant'
                     }`}>
-                      <span className="material-symbols-outlined text-xl">notifications_active</span>
+                      <span className="material-symbols-outlined text-lg">notifications_active</span>
                     </div>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-black text-on-surface">
+                        <h3 className="text-sm font-bold text-on-surface">
                           Nhắc nhẹ Daily Stand-up (Trong giờ Sprint)
                         </h3>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          dailyReminderEnabled && dailyReminderTime
-                            ? 'bg-sky-500/15 text-sky-700'
-                            : 'bg-surface-container-highest text-on-surface-variant'
-                        }`}>
+                        <Badge variant={dailyReminderEnabled && dailyReminderTime ? 'primary' : 'neutral'}>
                           {dailyReminderEnabled && dailyReminderTime ? `Bật • ${dailyReminderTime}` : 'Đang tắt'}
-                        </span>
+                        </Badge>
                       </div>
-                      <p className="text-xs text-on-surface-variant/80 font-medium mt-1 leading-relaxed">
-                        Chỉ gửi tối đa 1 thông báo in-app mỗi ngày trong khung <strong>±15 phút</strong> quanh giờ Daily khi có Sprint đang Active. Đã gửi Daily hoặc ngoài giờ sẽ không nhắc.
+                      <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
+                        Chỉ gửi tối đa 1 thông báo in-app mỗi ngày trong khung <strong>±15 phút</strong> quanh giờ Daily khi có Sprint đang Active.
                       </p>
                     </div>
                   </div>
@@ -259,12 +251,12 @@ export default function EditProject() {
                       setDailyReminderEnabled(next);
                       handleSaveReminderSettings(dailyReminderTime, next);
                     }}
-                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
-                      dailyReminderEnabled ? 'bg-sky-600' : 'bg-surface-container-highest'
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-60 ${
+                      dailyReminderEnabled ? 'bg-primary' : 'bg-surface-container-highest dark:bg-[#2d3748]'
                     }`}
                   >
                     <span
-                      className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
                         dailyReminderEnabled ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
@@ -272,14 +264,14 @@ export default function EditProject() {
                 </div>
 
                 {dailyReminderEnabled && (
-                  <div className="pt-3 border-t border-outline-variant/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <label className="text-xs font-bold text-on-surface-variant">Giờ Daily:</label>
+                  <div className="pt-3 border-t border-outline-variant/50 dark:border-[#2d3748] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <label className="text-xs font-semibold text-on-surface-variant">Giờ Daily:</label>
                       <input
                         type="time"
                         value={dailyReminderTime}
                         onChange={(e) => setDailyReminderTime(e.target.value)}
-                        className="px-3 py-1.5 rounded-xl bg-white border border-outline-variant/25 text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+                        className="min-h-[36px] px-2.5 py-1 rounded-lg bg-surface-container-lowest dark:bg-[#161b24] border border-outline-variant/60 dark:border-[#2d3748] text-xs font-mono font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"
                       />
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {['08:30', '09:00', '09:30', '10:00', '14:00'].map((preset) => (
@@ -287,10 +279,10 @@ export default function EditProject() {
                             key={preset}
                             type="button"
                             onClick={() => setDailyReminderTime(preset)}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all ${
+                            className={`min-h-[30px] px-2 py-1 rounded-md text-[11px] font-mono font-semibold border transition-colors cursor-pointer ${
                               dailyReminderTime === preset
-                                ? 'bg-sky-600 text-white border-sky-600'
-                                : 'bg-white text-on-surface-variant border-outline-variant/20 hover:bg-sky-50'
+                                ? 'bg-primary text-on-primary border-primary'
+                                : 'bg-surface-container-lowest dark:bg-[#161b24] text-on-surface-variant border-outline-variant/60 dark:border-[#2d3748] hover:border-primary/40'
                             }`}
                           >
                             {preset}
@@ -299,51 +291,50 @@ export default function EditProject() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       disabled={savingReminder || !dailyReminderTime}
+                      loading={savingReminder}
                       onClick={() => handleSaveReminderSettings(dailyReminderTime, dailyReminderEnabled)}
-                      className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition-all disabled:opacity-50 shrink-0"
                     >
                       {savingReminder ? 'Đang lưu...' : 'Lưu giờ Daily'}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
 
-              <div className="pt-6 flex flex-col sm:flex-row items-center gap-4">
-                <button
+              <div className="pt-3 flex flex-col sm:flex-row items-center gap-3">
+                <Button
                   type="submit"
-                  disabled={submitLoading}
-                  className={`w-full sm:w-auto px-12 py-4 bg-primary text-on-primary rounded-2xl font-black shadow-xl shadow-primary/20 hover:scale-[0.98] active:scale-95 transition-all text-sm flex items-center justify-center gap-3 ${submitLoading ? 'opacity-70 cursor-not-allowed' : ''}`}
+                  size="lg"
+                  icon="save"
+                  loading={submitLoading}
+                  className="w-full sm:w-auto"
                 >
-                  {submitLoading ? (
-                    <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <span className="material-symbols-outlined">save</span>
-                  )}
                   {submitLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
                   onClick={() => navigate(-1)}
-                  className="w-full sm:w-auto px-10 py-4 bg-surface-container text-on-surface-variant rounded-2xl font-black text-sm border border-outline-variant/10 hover:bg-surface-container-high transition-all"
+                  className="w-full sm:w-auto"
                 >
                   Hủy bỏ
-                </button>
+                </Button>
               </div>
             </form>
           </div>
-        </div>
+        </Card>
 
         {/* Info Box */}
-        <div className="mt-8 bg-primary/5 rounded-3xl p-6 border border-primary/10 flex items-start gap-4">
-          <span className="material-symbols-outlined text-primary">info</span>
-          <p className="text-xs text-primary/80 font-medium leading-relaxed">
+        <div className="bg-primary/5 dark:bg-[#161b24] rounded-xl p-4 border border-primary/20 dark:border-[#2d3748] flex items-start gap-3">
+          <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">info</span>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
             Mọi thay đổi về tên dự án sẽ ảnh hưởng đến tất cả thành viên trong nhóm. Hãy chắc chắn rằng bạn đã thảo luận với team trước khi thực hiện các thay đổi lớn.
           </p>
         </div>
-      </main>
-    </div>
+      </div>
+    </MainLayout>
   );
 }

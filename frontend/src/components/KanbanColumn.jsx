@@ -31,15 +31,17 @@ export default function KanbanColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`bg-surface-container-low rounded-2xl p-4 min-h-[500px] border border-outline-variant/30 flex flex-col transition-colors
-        ${isOver ? 'ring-2 ring-primary/50 bg-surface-container' : ''}`}
+      className={`bg-surface-container-low/75 dark:bg-[#11161f] rounded-xl p-3 ${itemType === 'task' ? 'min-h-[140px]' : 'min-h-[200px] md:min-h-[480px]'} border border-outline-variant/60 dark:border-[#2d3748] flex flex-col transition-colors
+        ${isOver ? 'ring-2 ring-primary/40 bg-primary/5' : ''}`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-4 px-2">
-        <h4 className="font-semibold text-on-surface">{title}</h4>
-        <span className="text-xs bg-surface px-3 py-1 rounded-full text-on-surface-variant font-medium">
-          {items.length}
-        </span>
+      <div className="flex items-center justify-between mb-3 px-1">
+        <div className="flex items-center gap-2">
+          {title && <h4 className="font-semibold text-xs md:text-sm text-on-surface">{title}</h4>}
+          <span className="text-xs bg-surface-container-lowest dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] px-2 py-0.5 rounded-md text-on-surface-variant font-semibold tabular-nums">
+            {items.length}
+          </span>
+        </div>
       </div>
 
       {/* Vùng sortable */}
@@ -61,6 +63,7 @@ export default function KanbanColumn({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onMove={onUpdateItem}
+                onStatusChange={onUpdateItem}
                 members={members}
               />
             ) : (

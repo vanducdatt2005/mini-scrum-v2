@@ -1,53 +1,51 @@
 export default function SprintProgress({ sprintName = "Sprint", completed = 65, done = 12, left = 8 }) {
-  // Circle params: r=88, circumference = 2π*88 ≈ 553
-  const circumference = 553;
+  const radius = 64;
+  const circumference = 2 * Math.PI * radius;
   const offset = circumference - (completed / 100) * circumference;
 
   return (
-    <div className="col-span-12 lg:col-span-4 bg-surface-container-lowest rounded-xl p-8 ambient-shadow flex flex-col items-center justify-center relative overflow-hidden">
-      {/* Background Icon */}
-      <div className="absolute top-0 right-0 p-4 opacity-10">
-        <span className="material-symbols-outlined text-8xl">analytics</span>
+    <div className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs flex flex-col items-center">
+      <div className="flex items-center justify-between w-full mb-4">
+        <h3 className="font-['Manrope'] font-bold text-sm text-on-surface">{sprintName} Progress</h3>
+        <span className="text-xs font-medium text-on-surface-variant tabular-nums">{done + left} stories</span>
       </div>
 
-      <h3 className="font-['Manrope'] font-bold text-lg mb-8 self-start">{sprintName} Progress</h3>
-
       {/* Circular Progress */}
-      <div className="relative w-48 h-48 flex items-center justify-center">
-        <svg className="w-full h-full transform -rotate-90">
+      <div className="relative w-36 h-36 flex items-center justify-center my-2">
+        <svg className="w-full h-full transform -rotate-90" viewBox="0 0 148 148">
           <circle
-            className="text-surface-container-high"
-            cx="96" cy="96" r="88"
+            className="text-surface-container-low"
+            cx="74" cy="74" r={radius}
             fill="transparent"
             stroke="currentColor"
-            strokeWidth="12"
+            strokeWidth="10"
           />
           <circle
-            className="text-primary"
-            cx="96" cy="96" r="88"
+            className="text-primary transition-all duration-500"
+            cx="74" cy="74" r={radius}
             fill="transparent"
             stroke="currentColor"
-            strokeWidth="12"
+            strokeWidth="10"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
           />
         </svg>
         <div className="absolute flex flex-col items-center">
-          <span className="text-4xl font-extrabold text-on-surface">{completed}%</span>
-          <span className="text-xs font-bold text-outline uppercase tracking-widest">Completed</span>
+          <span className="text-2xl font-bold text-on-surface tabular-nums">{completed}%</span>
+          <span className="text-[11px] font-medium text-on-surface-variant">Completed</span>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="mt-8 grid grid-cols-2 gap-4 w-full">
-        <div className="bg-surface-container-low p-3 rounded-lg text-center">
-          <p className="text-[10px] font-bold text-outline uppercase">Done</p>
-          <p className="text-xl font-bold text-primary">{done}</p>
+      <div className="mt-4 grid grid-cols-2 gap-2.5 w-full">
+        <div className="bg-surface-container-low/70 dark:bg-[#1e2532] border border-outline-variant/40 dark:border-[#2d3748] p-2.5 rounded-lg text-center">
+          <p className="text-[11px] font-medium text-on-surface-variant">Done</p>
+          <p className="text-lg font-bold text-primary tabular-nums">{done}</p>
         </div>
-        <div className="bg-surface-container-low p-3 rounded-lg text-center">
-          <p className="text-[10px] font-bold text-outline uppercase">Left</p>
-          <p className="text-xl font-bold text-on-surface-variant">{left}</p>
+        <div className="bg-surface-container-low/70 dark:bg-[#1e2532] border border-outline-variant/40 dark:border-[#2d3748] p-2.5 rounded-lg text-center">
+          <p className="text-[11px] font-medium text-on-surface-variant">Remaining</p>
+          <p className="text-lg font-bold text-on-surface tabular-nums">{left}</p>
         </div>
       </div>
     </div>

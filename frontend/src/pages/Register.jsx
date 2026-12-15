@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import ThemeToggle from '../components/ThemeToggle';
+import { BrandLogo, Button, Card, Input } from '../components/ui';
 
 export default function Register() {
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', fullName: '' });
@@ -54,102 +55,88 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-500">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-x-clip transition-colors duration-300">
       {/* Theme Toggle - Top Right */}
-      <div className="absolute top-6 right-6 z-50">
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
         <ThemeToggle />
       </div>
 
-      {/* Background decoration */}
-      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-80 h-80 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-md bg-surface-container-lowest rounded-[2.5rem] p-8 md:p-12 shadow-2xl border border-outline-variant/10 z-10 animate-in fade-in zoom-in-95 duration-700">
+      <Card className="w-full max-w-md z-10" padding="p-5 sm:p-8">
         {/* Logo */}
-        <div className="flex items-center gap-3 mb-10 justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary shadow-lg shadow-primary/20">
-            <span className="material-symbols-outlined text-2xl">rocket_launch</span>
-          </div>
-          <span className="text-2xl font-black text-primary tracking-tighter font-['Manrope']">Mini Scrum</span>
+        <div className="flex mb-7 justify-center">
+          <BrandLogo variant="full" size="lg" />
         </div>
 
-        <h1 className="text-3xl font-black text-on-surface tracking-tight text-center mb-2 font-['Manrope']">Tạo tài khoản</h1>
-        <p className="text-on-surface-variant text-center mb-10 font-medium">Bắt đầu quản lý dự án một cách chuyên nghiệp.</p>
+        <h1 className="text-2xl font-bold text-on-surface tracking-tight text-center mb-1.5 font-['Manrope']">Tạo tài khoản</h1>
+        <p className="text-sm text-on-surface-variant text-center mb-7">Bắt đầu quản lý dự án cùng đội ngũ của bạn.</p>
 
         {error && (
-          <div className="bg-error/10 border border-error/20 rounded-2xl p-4 mb-8 flex items-center gap-3 text-error text-sm font-bold animate-in slide-in-from-top-2">
+          <div className="bg-error/10 border border-error/25 rounded-lg p-3.5 mb-6 flex items-center gap-2.5 text-error text-sm font-medium">
             <span className="material-symbols-outlined text-lg">error</span>
             {error}
           </div>
         )}
 
         {success && (
-          <div className="bg-green-500/10 border border-green-500/20 rounded-2xl p-4 mb-8 flex items-center gap-3 text-green-600 dark:text-green-400 text-sm font-bold animate-in slide-in-from-top-2">
+          <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-lg p-3.5 mb-6 flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400 text-sm font-medium">
             <span className="material-symbols-outlined text-lg">check_circle</span>
             {success}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-on-surface-variant ml-1">Họ và tên</label>
-            <input
-              type="text" 
-              name="fullName" 
-              placeholder="Nguyễn Văn A"
-              value={form.fullName} 
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Họ và tên"
+            type="text"
+            name="fullName"
+            placeholder="Nguyễn Văn A"
+            value={form.fullName}
+            onChange={handleChange}
+            required
+          />
+          <Input
+            label="Email"
+            type="email"
+            name="email"
+            placeholder="name@company.com"
+            value={form.email}
+            onChange={handleChange}
+            required
+          />
+          <div>
+            <Input
+              label="Mật khẩu"
+              type={showPassword ? "text" : "password"}
+              name="password"
+              placeholder="••••••••"
+              value={form.password}
               onChange={handleChange}
-              className="w-full px-5 py-4 bg-surface-container-low border border-outline-variant/10 rounded-2xl text-on-surface focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all font-medium" 
               required
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="p-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">
+                    {showPassword ? 'visibility_off' : 'visibility'}
+                  </span>
+                </button>
+              }
             />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-on-surface-variant ml-1">Email</label>
-            <input
-              type="email" 
-              name="email" 
-              placeholder="name@company.com"
-              value={form.email} 
-              onChange={handleChange}
-              className="w-full px-5 py-4 bg-surface-container-low border border-outline-variant/10 rounded-2xl text-on-surface focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all font-medium" 
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-on-surface-variant ml-1">Mật khẩu</label>
-            <div className="relative group">
-              <input
-                type={showPassword ? "text" : "password"} 
-                name="password" 
-                placeholder="••••••••"
-                value={form.password} 
-                onChange={handleChange}
-                className="w-full px-5 py-4 bg-surface-container-low border border-outline-variant/10 rounded-2xl text-on-surface focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all font-medium pr-12"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50 hover:text-primary transition-colors focus:outline-none"
-              >
-                <span className="material-symbols-outlined text-xl">
-                  {showPassword ? 'visibility_off' : 'visibility'}
-                </span>
-              </button>
-            </div>
             
             {/* Password Requirements UI */}
-            <div className="mt-4 p-4 bg-surface-container rounded-2xl border border-outline-variant/5 space-y-2 animate-in fade-in slide-in-from-top-1 duration-500">
-              <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/50 mb-2 px-1">Yêu cầu mật khẩu</p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2">
+            <div className="mt-3 p-3.5 bg-surface-container-low dark:bg-[#1e2532] rounded-lg border border-outline-variant/50 dark:border-[#2d3748] space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1.5">Yêu cầu mật khẩu</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
                 {passwordRequirements.map((req, index) => {
                   const isMet = req.test(form.password);
                   return (
-                    <div key={index} className="flex items-center gap-2 px-1">
-                      <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-all duration-500 ${isMet ? 'bg-primary shadow-lg shadow-primary/20 scale-110' : 'bg-outline-variant/20'}`}>
+                    <div key={index} className="flex items-center gap-2">
+                      <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors ${isMet ? 'bg-primary' : 'bg-outline-variant/30'}`}>
                         <span className={`material-symbols-outlined text-[10px] font-bold ${isMet ? 'text-on-primary' : 'text-transparent'}`}>check</span>
                       </div>
-                      <span className={`text-[11px] font-bold transition-colors duration-500 ${isMet ? 'text-on-surface' : 'text-on-surface-variant/40'}`}>
+                      <span className={`text-xs font-medium transition-colors ${isMet ? 'text-on-surface' : 'text-on-surface-variant'}`}>
                         {req.label}
                       </span>
                     </div>
@@ -158,57 +145,52 @@ export default function Register() {
               </div>
             </div>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-bold text-on-surface-variant ml-1">Nhập lại mật khẩu</label>
-            <div className="relative group">
-              <input
-                type={showConfirmPassword ? "text" : "password"} 
-                name="confirmPassword" 
-                placeholder="••••••••"
-                value={form.confirmPassword} 
-                onChange={handleChange}
-                className="w-full px-5 py-4 bg-surface-container-low border border-outline-variant/10 rounded-2xl text-on-surface focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all font-medium pr-12"
-                required
-              />
+
+          <Input
+            label="Nhập lại mật khẩu"
+            type={showConfirmPassword ? "text" : "password"}
+            name="confirmPassword"
+            placeholder="••••••••"
+            value={form.confirmPassword}
+            onChange={handleChange}
+            required
+            rightElement={
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50 hover:text-primary transition-colors focus:outline-none"
+                className="p-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-xl">
+                <span className="material-symbols-outlined text-lg">
                   {showConfirmPassword ? 'visibility_off' : 'visibility'}
                 </span>
               </button>
-            </div>
-          </div>
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="w-full py-4 bg-primary text-on-primary rounded-2xl font-black shadow-xl shadow-primary/20 hover:scale-[0.98] active:scale-95 disabled:opacity-70 transition-all text-base mt-4 flex items-center justify-center gap-2"
+            }
+          />
+
+          <Button
+            type="submit"
+            size="lg"
+            loading={loading}
+            className="w-full mt-2"
           >
-            {loading ? (
-              <>
-                <div className="w-5 h-5 border-2 border-on-primary/20 border-t-on-primary rounded-full animate-spin" />
-                Đang xử lý...
-              </>
-            ) : "Đăng ký ngay"}
-          </button>
+            {loading ? "Đang xử lý..." : "Đăng ký ngay"}
+          </Button>
         </form>
 
-        <div className="relative my-10">
+        <div className="relative my-8">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-outline-variant/10"></div>
+            <div className="w-full border-t border-outline-variant/40 dark:border-[#2d3748]"></div>
           </div>
-          <div className="relative flex justify-center text-xs uppercase font-black tracking-widest text-on-surface-variant/40">
-            <span className="bg-surface-container-lowest px-4">Hoặc</span>
+          <div className="relative flex justify-center text-xs uppercase font-semibold tracking-wider text-on-surface-variant">
+            <span className="bg-surface-container-lowest px-3">Hoặc</span>
           </div>
         </div>
 
-        <p className="text-center text-on-surface-variant font-medium">
+        <p className="text-center text-sm text-on-surface-variant font-medium">
           Đã có tài khoản?{" "}
-          <Link to="/login" className="text-primary font-black hover:underline underline-offset-4 decoration-2">Đăng nhập</Link>
+          <Link to="/login" className="text-primary font-semibold hover:underline underline-offset-4">Đăng nhập</Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }

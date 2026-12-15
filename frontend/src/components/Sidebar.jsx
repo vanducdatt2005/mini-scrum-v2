@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import JoinProjectModal from "./JoinProjectModal";
 import JoinPokerModal from "./JoinPokerModal";
+import { BrandLogo, Button } from "./ui";
 
 export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, projectId, onboardingStatus }) {
   const navigate = useNavigate();
@@ -39,28 +40,21 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
         />
       )}
 
-      <aside className={`flex flex-col fixed h-full py-4 md:py-6 bg-surface-container-low w-[240px] md:w-64 left-0 top-0 z-50 transition-transform duration-300 ease-in-out border-r border-outline-variant/10 ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+      <aside className={`flex flex-col fixed h-full py-4 bg-surface-container-lowest w-[240px] md:w-60 left-0 top-0 z-50 transition-transform duration-200 ease-out border-r border-outline-variant/60 dark:border-[#2d3748] ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
         {/* Logo & Close */}
-        <div className="px-4 md:px-6 mb-6 md:mb-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-on-primary">
-              <span className="material-symbols-outlined text-lg md:text-base">rocket_launch</span>
-            </div>
-            <div>
-              <h1 className="font-['Manrope'] font-extrabold text-on-surface leading-tight text-sm md:text-base">Mini Scrum</h1>
-              <p className="font-['Inter'] text-[9px] md:text-[10px] font-medium text-on-surface-variant opacity-70">Active Sprint 1</p>
-            </div>
-          </div>
+        <div className="px-4 mb-5 flex items-center justify-between">
+          <BrandLogo variant="full" size="sm" subtitle="Workspace" />
           <button 
             onClick={onClose}
-            className="p-1.5 text-on-surface-variant hover:bg-surface-container-high rounded-full md:hidden"
+            aria-label="Đóng menu"
+            className="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low rounded-lg md:hidden cursor-pointer"
           >
             <span className="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 space-y-0.5 md:space-y-1 pr-2 md:pr-4">
+        <nav className="flex-1 space-y-0.5 px-2.5 overflow-y-auto custom-scrollbar">
         {navItems.map(({ icon, label, href, showPendingDot }) =>
             label === activePage ? (
               <button
@@ -69,10 +63,10 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
                   if (href !== "#") navigate(href);
                   if (window.innerWidth < 768) onClose();
                 }}
-                className="w-full flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2.5 md:py-3 bg-primary/10 text-primary rounded-r-full shadow-sm font-['Inter'] text-xs md:text-sm font-bold transition-all text-left"
+                className="w-full min-h-[38px] flex items-center gap-2.5 px-3 py-2 bg-primary/10 text-primary rounded-lg font-['Inter'] text-[13px] font-semibold transition-colors text-left cursor-pointer"
               >
-                <span className="material-symbols-outlined filled text-[20px] md:text-[24px]">{icon}</span>
-                <span className="flex-1">{label}</span>
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>
+                <span className="flex-1 truncate">{label}</span>
               </button>
             ) : (
               <button
@@ -81,10 +75,10 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
                   if (href !== "#") navigate(href);
                   if (window.innerWidth < 768) onClose();
                 }}
-                className="w-full flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2.5 md:py-3 text-on-surface-variant hover:pl-5 md:hover:pl-8 hover:text-primary font-['Inter'] text-xs md:text-sm font-medium transition-all text-left"
+                className="w-full min-h-[38px] flex items-center gap-2.5 px-3 py-2 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface rounded-lg font-['Inter'] text-[13px] font-medium transition-colors text-left cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[20px] md:text-[24px]">{icon}</span>
-                <span className="flex-1">{label}</span>
+                <span className="material-symbols-outlined text-[18px] text-outline">{icon}</span>
+                <span className="flex-1 truncate">{label}</span>
                 {showPendingDot && (
                   <span
                     className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
@@ -97,8 +91,8 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
         </nav>
 
         {/* Bottom section */}
-        <div className="mt-auto px-3 md:px-4 pr-6 md:pr-8">
-          <div className="space-y-0.5 md:space-y-1">
+        <div className="mt-auto pt-3 px-2.5 border-t border-outline-variant/50 dark:border-[#2d3748]">
+          <div className="space-y-0.5">
             {bottomItems.map(({ icon, label, href }) => (
               <button
                 key={label}
@@ -106,31 +100,35 @@ export default function Sidebar({ activePage = "Dashboard", isOpen, onClose, pro
                   if (href !== "#") navigate(href);
                   if (window.innerWidth < 768) onClose();
                 }}
-                className="w-full flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 text-on-surface-variant hover:text-primary font-['Inter'] text-xs md:text-sm font-medium transition-all text-left"
+                className="w-full min-h-[38px] flex items-center gap-2.5 px-3 py-2 text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface rounded-lg font-['Inter'] text-[13px] font-medium transition-colors text-left cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[20px] md:text-[24px]">{icon}</span>
+                <span className="material-symbols-outlined text-[18px] text-outline">{icon}</span>
                 <span>{label}</span>
               </button>
             ))}
           </div>
 
           {/* Quick Actions: Join Project & Join Poker */}
-          <div className="mt-4 flex flex-col gap-2">
-            <button
+          <div className="mt-3 flex flex-col gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-primary">key</span>}
               onClick={() => setShowJoinModal(true)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all text-xs font-bold border border-primary/20 shadow-sm"
+              className="w-full"
             >
-              <span className="material-symbols-outlined text-base">key</span>
-              <span>Nhập mã mời</span>
-            </button>
+              Nhập mã mời
+            </Button>
 
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-primary">style</span>}
               onClick={() => setShowPokerModal(true)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-2xl bg-purple-500/10 text-purple-700 hover:bg-purple-600 hover:text-white transition-all text-xs font-bold border border-purple-500/20 shadow-sm"
+              className="w-full"
             >
-              <span className="material-symbols-outlined text-base">style</span>
-              <span>Vào phòng Poker</span>
-            </button>
+              Vào phòng Poker
+            </Button>
           </div>
         </div>
       </aside>

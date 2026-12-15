@@ -13,7 +13,9 @@ import {
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../context/SocketContext';
+import { toast } from 'react-hot-toast';
 import useSocket from '../hooks/useSocket';
+import ImageLightbox from './ui/ImageLightbox';
 
 export default function CommentSection({ 
   entityId, 
@@ -35,6 +37,7 @@ export default function CommentSection({
   // File attachments state
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState(null);
   const fileInputRef = useRef(null);
 
   // Inline edit state
@@ -437,7 +440,7 @@ export default function CommentSection({
 
   const handleSaveEdit = async (commentId) => {
     if (!editContent.trim()) {
-      alert("Nội dung bình luận không được để trống!");
+      toast.error("Nội dung bình luận không được để trống!");
       return;
     }
     try {
@@ -450,7 +453,7 @@ export default function CommentSection({
       setEditContent('');
     } catch (err) {
       console.error("Lỗi lưu chỉnh sửa:", err);
-      alert(err.response?.data?.error || "Không thể cập nhật bình luận");
+      toast.error(err.response?.data?.error || "Không thể cập nhật bình luận");
     } finally {
       setSavingEdit(false);
     }
@@ -469,7 +472,7 @@ export default function CommentSection({
       setDeleteConfirmId(null);
     } catch (err) {
       console.error("Lỗi xóa bình luận:", err);
-      alert(err.response?.data?.error || "Không thể xóa bình luận");
+      toast.error(err.response?.data?.error || "Không thể xóa bình luận");
       loadComments(true);
     } finally {
       setDeleting(false);
@@ -709,9 +712,14 @@ export default function CommentSection({
                           className="group/att flex items-center gap-2 p-1.5 pr-2.5 bg-surface-container-lowest dark:bg-slate-900 rounded-xl border border-outline-variant/30 hover:border-primary/50 transition-all text-xs"
                         >
                           {isImg ? (
-                            <a href={fullUrl} target="_blank" rel="noreferrer" className="block w-8 h-8 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20">
+                            <button
+                              type="button"
+                              onClick={() => setLightboxImage({ src: fullUrl, alt: att.fileName })}
+                              className="block w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20 cursor-zoom-in"
+                              title="Nhấn để phóng to ảnh"
+                            >
                               <img src={fullUrl} alt={att.fileName} className="w-full h-full object-cover group-hover/att:scale-105 transition-transform" />
-                            </a>
+                            </button>
                           ) : (
                             <span className="material-symbols-outlined text-[18px] text-primary">description</span>
                           )}
@@ -874,10 +882,17 @@ export default function CommentSection({
         </p>
       )}
 
+      <ImageLightbox
+        isOpen={Boolean(lightboxImage)}
+        src={lightboxImage?.src}
+        alt={lightboxImage?.alt}
+        onClose={() => setLightboxImage(null)}
+      />
+
       {/* Modal Xác nhận Xóa Bình luận (AC3) */}
       {deleteConfirmId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="bg-surface-container-lowest dark:bg-slate-900 p-5 rounded-3xl max-w-sm w-full shadow-2xl border border-outline-variant/30 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4">
+          <div className="bg-surface-container-lowest p-5 rounded-xl max-w-sm w-full shadow-lg border border-outline-variant/25 space-y-4">
             <div className="flex items-center gap-3 text-error">
               <span className="material-symbols-outlined text-2xl">warning</span>
               <h3 className="font-bold text-base text-on-surface">Xóa bình luận?</h3>

@@ -7,11 +7,12 @@ import { sanitizeStoriesTree, deduplicateById } from "../utils/boardReconciliati
 import MainLayout from "../components/MainLayout";
 import BoardTopBar from "../components/BoardTopBar";
 import KanbanColumn from "../components/KanbanColumn";
-import FAB from "../components/FAB";
 import api, { getStoriesByProject, updateUserStory } from "../services/api";
 import CreateStoryModal from "../components/CreateStoryModal";
 import CompleteSprintModal from "../components/CompleteSprintModal";
+import { Button } from "../components/ui/Primitives";
 import toast from 'react-hot-toast';
+import { useDialog } from "../context/DialogContext";
 import useOptimisticUpdate from "../hooks/useOptimisticUpdate";
 
 import { 
@@ -35,8 +36,10 @@ export default function BoardPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStory, setEditingStory] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [mobileActiveCol, setMobileActiveCol] = useState('TODO');
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+  const { confirm, prompt } = useDialog();
   const { optimisticUpdate, invalidateBySocket } = useOptimisticUpdate(setStories, stories);
 
   // Cấu hình Sensors cho Drag & Drop
@@ -163,12 +166,12 @@ export default function BoardPage() {
   };
 
   const handleDeleteStory = async (storyId) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa User Story này?")) return;
+    if (!(await confirm({ title: 'Xóa User Story', message: 'Bạn có chắc chắn muốn xóa User Story này?', confirmText: 'Xóa' }))) return;
     try {
       await api.delete(`/userstory/${storyId}`);
       loadStories();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi khi xóa!");
+      toast.error(e.response?.data?.error || "Lỗi khi xóa!");
     }
   };
 
@@ -200,13 +203,18 @@ export default function BoardPage() {
   };
 
   const handleAssign = async (storyId) => {
-    const email = window.prompt("Nhập Email của người phụ trách (VD: admin@miniscrum.com):");
+    const email = await prompt({
+      title: 'Gán người phụ trách',
+      label: 'Email thành viên',
+      placeholder: 'VD: admin@miniscrum.com',
+      confirmText: 'Gán',
+    });
     if (!email) return;
     try {
       await api.patch(`/userstory/${storyId}/assign`, { email });
       loadStories();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi assign. Kiểm tra lại email.");
+      toast.error(e.response?.data?.error || "Lỗi assign. Kiểm tra lại email.");
     }
   };
 
@@ -262,7 +270,7 @@ export default function BoardPage() {
         <BoardTopBar 
           projectId={projectId} 
           timeRemaining={calculateTimeRemaining()} 
-          onCompleteSprint={() => setIsCompleteSprintModalOpen(true)}
+          onCreateStory={() => { setEditingStory(null); setIsModalOpen(true); }}
           userRole={userRole}
           hasActiveSprint={!!activeSprint}
           isSyncing={isSyncing}
@@ -274,26 +282,83 @@ export default function BoardPage() {
       <div className="h-full">
         {activeSprint ? (
           <>
-            <div className="mb-4 flex items-center gap-4 px-2 animate-in fade-in slide-in-from-top-2 duration-500">
-              <div className="px-3 py-1 bg-primary/10 border border-primary/20 rounded-lg">
-                <span className="text-xs font-black text-primary uppercase tracking-widest">Active Sprint:</span>
-                <span className="ml-2 text-sm font-bold text-on-surface">{activeSprint.name}</span>
-              </div>
-              {activeSprint.endDate && (
-                <div className="text-xs text-on-surface-variant font-medium flex items-center gap-1">
-                  <span className="material-symbols-outlined text-sm">calendar_month</span>
-                  Kết thúc ngày: {new Date(activeSprint.endDate).toLocaleDateString()}
+            <div className="mb-3 md:mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <div className="px-2.5 py-1 bg-primary/10 border border-primary/20 rounded-md flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  <span className="text-xs font-semibold text-primary truncate">{activeSprint.name}</span>
                 </div>
-              )}
+                {activeSprint.endDate && (
+                  <div className="text-xs text-on-surface-variant font-medium flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[15px]">calendar_month</span>
+                    <span>{new Date(activeSprint.endDate).toLocaleDateString('vi-VN')}</span>
+                  </div>
+                )}
+              </div>
               {(userRole === 'SM' || userRole === 'PO') && (
-                <button 
+                <Button
+                  variant="success"
+                  size="sm"
+                  icon="task_alt"
                   onClick={() => setIsCompleteSprintModalOpen(true)}
-                  className="ml-auto px-4 py-1.5 bg-emerald-600/10 text-emerald-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-600/20 hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1.5"
+                  className="shrink-0"
                 >
-                  <span className="material-symbols-outlined text-sm">task_alt</span>
                   Kết thúc Sprint
-                </button>
+                </Button>
               )}
+            </div>
+
+            {/* Desktop 4-KPI Summary Strip matching Linear/Modern Jira Board */}
+            {(() => {
+              const totalPoints = stories.reduce((sum, s) => sum + (Number(s.storyPoints) || 0), 0);
+              const donePoints = doneCards.reduce((sum, s) => sum + (Number(s.storyPoints) || 0), 0);
+              return (
+                <div className="hidden md:grid md:grid-cols-4 gap-3.5 mb-5">
+                  <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 shadow-2xs">
+                    <p className="text-xs font-medium text-on-surface-variant">Sprint Points</p>
+                    <p className="text-2xl font-bold text-on-surface tabular-nums mt-1">{totalPoints} pts</p>
+                    <p className="text-xs text-on-surface-variant mt-0.5 tabular-nums">{donePoints} done / {Math.max(0, totalPoints - donePoints)} remaining</p>
+                  </div>
+                  <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 shadow-2xs">
+                    <p className="text-xs font-medium text-on-surface-variant">In Progress</p>
+                    <p className="text-2xl font-bold text-on-surface tabular-nums mt-1">{inProgressCards.length} stories</p>
+                    <p className="text-xs text-on-surface-variant mt-0.5">Đang thực hiện</p>
+                  </div>
+                  <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 shadow-2xs">
+                    <p className="text-xs font-medium text-on-surface-variant">Completed</p>
+                    <p className="text-2xl font-bold text-on-surface tabular-nums mt-1">{doneCards.length} stories</p>
+                    <p className="text-xs text-on-surface-variant mt-0.5">Đã hoàn thành</p>
+                  </div>
+                  <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 shadow-2xs">
+                    <p className="text-xs font-medium text-on-surface-variant">To Do</p>
+                    <p className="text-2xl font-bold text-on-surface tabular-nums mt-1">{todoCards.length} stories</p>
+                    <p className="text-xs text-on-surface-variant mt-0.5">Chờ xử lý</p>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Mobile Underline Column Tabs (theo Mobile Mockup) */}
+            <div className="flex md:hidden border-b border-outline-variant/60 dark:border-[#2d3748] overflow-x-auto mb-3 hide-scrollbar">
+              {[
+                { key: 'TODO', label: 'To Do', count: todoCards.length },
+                { key: 'IN_PROGRESS', label: 'In Progress', count: inProgressCards.length },
+                { key: 'DONE', label: 'Done', count: doneCards.length },
+                { key: 'REJECTED', label: 'Rejected', count: rejectedCards.length },
+              ].map((col) => (
+                <button
+                  key={col.key}
+                  type="button"
+                  onClick={() => setMobileActiveCol(col.key)}
+                  className={`flex-1 min-h-[40px] px-2.5 py-2 text-xs font-medium whitespace-nowrap border-b-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                    mobileActiveCol === col.key
+                      ? 'border-primary text-on-surface font-semibold'
+                      : 'border-transparent text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {col.label} ({col.count})
+                </button>
+              ))}
             </div>
             
             <DndContext
@@ -301,18 +366,18 @@ export default function BoardPage() {
               collisionDetection={closestCorners}
               onDragEnd={handleDragEnd}
             >
-              <div className="flex-1 overflow-x-auto pb-8 hide-scrollbar -mx-4 px-4 md:mx-0 snap-x snap-mandatory">
-                <div className="flex h-full gap-4 md:gap-8 min-w-[320px] md:min-w-0 md:grid md:grid-cols-4">
-                  <div className="snap-center shrink-0 w-[85vw] md:w-auto">
+              <div className="pb-6">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
+                  <div id="board-col-TODO" className={mobileActiveCol === 'TODO' ? 'block' : 'hidden md:block'}>
                     <KanbanColumn title="To Do" status="TODO" items={todoCards} projectId={projectId} onUpdateItem={handleStatusUpdate} onAssign={handleAssign} onAssignId={handleAssignById} onEdit={handleEditStory} onDelete={handleDeleteStory} userRole={userRole} members={members} />
                   </div>
-                  <div className="snap-center shrink-0 w-[85vw] md:w-auto">
+                  <div id="board-col-IN_PROGRESS" className={mobileActiveCol === 'IN_PROGRESS' ? 'block' : 'hidden md:block'}>
                     <KanbanColumn title="In Progress" status="IN_PROGRESS" items={inProgressCards} projectId={projectId} onUpdateItem={handleStatusUpdate} onAssign={handleAssign} onAssignId={handleAssignById} onEdit={handleEditStory} onDelete={handleDeleteStory} userRole={userRole} members={members} />
                   </div>
-                  <div className="snap-center shrink-0 w-[85vw] md:w-auto">
+                  <div id="board-col-DONE" className={mobileActiveCol === 'DONE' ? 'block' : 'hidden md:block'}>
                     <KanbanColumn title="Done" status="DONE" items={doneCards} projectId={projectId} onUpdateItem={handleStatusUpdate} onAssign={handleAssign} onAssignId={handleAssignById} onEdit={handleEditStory} onDelete={handleDeleteStory} userRole={userRole} members={members} />
                   </div>
-                  <div className="snap-center shrink-0 w-[85vw] md:w-auto">
+                  <div id="board-col-REJECTED" className={mobileActiveCol === 'REJECTED' ? 'block' : 'hidden md:block'}>
                     <KanbanColumn title="Rejected" status="REJECTED" items={rejectedCards} projectId={projectId} onUpdateItem={handleStatusUpdate} onAssign={handleAssign} onAssignId={handleAssignById} onEdit={handleEditStory} onDelete={handleDeleteStory} userRole={userRole} members={members} />
                   </div>
                 </div>
@@ -320,21 +385,21 @@ export default function BoardPage() {
             </DndContext>
           </>
         ) : (
-          <div className="flex flex-col items-center justify-center h-[60vh] text-center animate-in fade-in zoom-in-95 duration-500">
-            <div className="w-24 h-24 bg-surface-container rounded-[2rem] flex items-center justify-center text-on-surface-variant/20 mb-6 border-2 border-dashed border-outline-variant/30">
-              <span className="material-symbols-outlined text-5xl">view_kanban</span>
+          <div className="flex flex-col items-center justify-center h-[60vh] text-center">
+            <div className="w-20 h-20 bg-surface-container rounded-xl flex items-center justify-center text-on-surface-variant/30 mb-5 border border-dashed border-outline-variant/30">
+              <span className="material-symbols-outlined text-4xl">view_kanban</span>
             </div>
-            <h2 className="text-2xl font-black text-on-surface mb-2 tracking-tight">Chưa có Sprint nào đang hoạt động</h2>
-            <p className="text-on-surface-variant max-w-md mx-auto mb-8 font-medium">
-              Vào mục <span className="text-primary font-bold">Backlog</span> để lập kế hoạch và bắt đầu một Sprint mới để kích hoạt bảng Kanban.
+            <h2 className="text-xl font-bold text-on-surface mb-2 tracking-tight">Chưa có Sprint nào đang hoạt động</h2>
+            <p className="text-on-surface-variant text-sm max-w-md mx-auto mb-6">
+              Vào mục <span className="text-primary font-semibold">Backlog</span> để lập kế hoạch và bắt đầu một Sprint mới để kích hoạt bảng Kanban.
             </p>
-            <button 
+            <Button
+              size="lg"
+              icon="inventory_2"
               onClick={() => navigate(`/projects/${projectId}/backlog`)}
-              className="px-8 py-3 bg-primary text-on-primary rounded-2xl font-black shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all flex items-center gap-2"
             >
-              <span className="material-symbols-outlined">inventory_2</span>
               Đi tới Backlog
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -349,9 +414,6 @@ export default function BoardPage() {
         projectId={projectId}
         userRole={userRole}
       />
-
-      {/* FAB */}
-      <FAB onClick={() => { setEditingStory(null); setIsModalOpen(true); }} />
 
       <CompleteSprintModal 
         isOpen={isCompleteSprintModalOpen}

@@ -31,43 +31,47 @@ export default function SprintBoard({
   }, []);
 
   return (
-    <div className="space-y-8">
-      <h3 className="text-xl font-bold mb-6 flex items-center gap-3 text-primary">
-        <span className="material-symbols-outlined">rocket_launch</span>
-        {sprint.name}
-        <span className="text-sm font-normal text-on-surface-variant bg-surface-container px-3 py-1 rounded-full">
+    <div className="space-y-5">
+      <h3 className="text-lg font-bold flex items-center gap-2.5 text-on-surface font-['Manrope']">
+        <span className="material-symbols-outlined text-primary text-[20px]">rocket_launch</span>
+        <span>{sprint.name}</span>
+        <span className="text-xs font-medium text-on-surface-variant bg-surface-container-lowest dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] px-2.5 py-0.5 rounded-md tabular-nums">
           {stories.length} User Stories
         </span>
       </h3>
 
       {/* Header for Columns */}
-      <div className="hidden md:grid grid-cols-[300px_1fr_1fr_1fr] gap-4 mb-2 px-4 sticky top-0 bg-surface z-10 py-2 border-b border-outline-variant/30">
-        <div className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">User Story</div>
-        <div className="text-xs font-bold text-primary uppercase tracking-wider text-center">To Do</div>
-        <div className="text-xs font-bold text-tertiary uppercase tracking-wider text-center">In Progress</div>
-        <div className="text-xs font-bold text-success uppercase tracking-wider text-center">Done</div>
+      <div className="hidden md:grid grid-cols-[280px_1fr_1fr_1fr] gap-3.5 px-4 sticky top-14 bg-surface z-10 py-2.5 border-b border-outline-variant/60 dark:border-[#2d3748]">
+        <div className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">User Story</div>
+        <div className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider text-center">To Do</div>
+        <div className="text-xs font-semibold text-primary uppercase tracking-wider text-center">In Progress</div>
+        <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider text-center">Done</div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         {stories.map(story => (
-          <div key={story.id} className="grid grid-cols-1 md:grid-cols-[300px_1fr_1fr_1fr] gap-4 bg-surface-container-lowest/50 rounded-3xl p-4 border border-outline-variant/10 hover:border-primary/20 transition-all">
+          <div key={story.id} className="grid grid-cols-1 md:grid-cols-[280px_1fr_1fr_1fr] gap-3.5 bg-surface-container-lowest dark:bg-[#161b24] rounded-xl p-4 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs">
             
             {/* Story Swimlane Side */}
-            <div className="pr-4 md:border-r border-outline-variant/10 flex flex-col justify-center gap-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono font-bold bg-surface-container-high px-2 py-0.5 rounded text-on-surface-variant">
+            <div className="md:pr-4 md:border-r border-outline-variant/50 dark:border-[#2d3748] flex flex-col justify-start gap-2.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-mono font-medium bg-surface-container-low dark:bg-[#1e2532] border border-outline-variant/50 dark:border-[#2d3748] px-1.5 py-0.5 rounded text-on-surface-variant">
                   {story.id?.slice(-5)}
                 </span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                  story.priority === 'HIGH' ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'
+                <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
+                  story.priority === 'HIGH'
+                    ? 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/20'
+                    : story.priority === 'LOW'
+                    ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'
+                    : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
                 }`}>
-                  {story.priority}
+                  {story.priority === 'HIGH' ? 'High' : story.priority === 'LOW' ? 'Low' : 'Medium'}
                 </span>
 
                 {/* Nút Thảo luận luôn hiển thị kèm số lượng bình luận */}
                 <button 
                   onClick={() => onEditStory && onEditStory(story, 'comments')}
-                  className="flex items-center gap-1 text-[10px] font-bold text-primary bg-primary/5 hover:bg-primary/15 px-2 py-0.5 rounded-lg border border-primary/20 transition-all cursor-pointer"
+                  className="flex items-center gap-1 text-[11px] font-medium text-primary bg-primary/10 hover:bg-primary/15 px-2 py-0.5 rounded-md border border-primary/20 transition-colors cursor-pointer"
                   title="Xem và gửi bình luận thảo luận"
                 >
                   <span className="material-symbols-outlined text-[13px]">forum</span>
@@ -83,10 +87,10 @@ export default function SprintBoard({
                   return (
                     <button
                       onClick={() => onEditStory && onEditStory(story, 'comments')}
-                      className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg border transition-all cursor-pointer ${
+                      className={`flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
                         mediaCount > 0
-                          ? 'text-amber-700 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20'
-                          : 'text-on-surface-variant/70 bg-surface-container border-outline-variant/25 hover:bg-surface-container-high'
+                          ? 'text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/20'
+                          : 'text-on-surface-variant bg-surface-container-low dark:bg-[#1e2532] border-outline-variant/50 dark:border-[#2d3748] hover:border-primary/40'
                       }`}
                       title={mediaCount > 0 ? `${mediaCount} tệp media đính kèm` : 'Chưa có tệp media đính kèm'}
                     >
@@ -101,7 +105,7 @@ export default function SprintBoard({
                 {/* Nút Lịch sử hoạt động (Activity Log) */}
                 <button 
                   onClick={() => onEditStory && onEditStory(story, 'activity')}
-                  className="flex items-center gap-1 text-[10px] font-bold text-on-surface-variant hover:text-primary bg-surface-container hover:bg-surface-container-high px-2 py-0.5 rounded-lg border border-outline-variant/30 hover:border-primary/40 transition-all cursor-pointer"
+                  className="flex items-center gap-1 text-[11px] font-medium text-on-surface-variant hover:text-primary bg-surface-container-low dark:bg-[#1e2532] px-2 py-0.5 rounded-md border border-outline-variant/50 dark:border-[#2d3748] hover:border-primary/40 transition-colors cursor-pointer"
                   title="Xem lịch sử thay đổi (Activity Log)"
                 >
                   <span className="material-symbols-outlined text-[13px]">manage_history</span>
@@ -113,25 +117,28 @@ export default function SprintBoard({
                 className="cursor-pointer group/story"
                 onClick={() => onEditStory && onEditStory(story)}
               >
-                <h4 className="font-bold text-sm text-on-surface leading-tight mb-1 group-hover/story:text-primary transition-colors">
+                <h4 className="font-semibold text-sm text-on-surface leading-snug mb-1 group-hover/story:text-primary transition-colors break-words">
                   {story.title}
                 </h4>
-                <p className="text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed opacity-70">
-                  {story.description}
-                </p>
+                {story.description && (
+                  <p className="text-xs text-on-surface-variant line-clamp-2 leading-relaxed">
+                    {story.description}
+                  </p>
+                )}
               </div>
               
               <button 
                 onClick={() => onAddTask && onAddTask(story.id, story.title)}
-                className="flex items-center gap-2 text-[10px] font-bold text-primary hover:bg-primary/10 w-fit px-3 py-1.5 rounded-lg border border-primary/20 transition-all"
+                className="min-h-[34px] flex items-center gap-1.5 text-xs font-semibold text-primary hover:bg-primary/10 w-fit px-3 py-1.5 rounded-lg border border-primary/25 transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-sm">add_task</span>
-                THÊM TASK NHANH
+                <span className="material-symbols-outlined text-[16px]">add_task</span>
+                <span>Thêm task nhanh</span>
               </button>
             </div>
 
             {/* Task Columns (Cells in the Swimlane) */}
             <KanbanColumn
+              title="To Do"
               columnId={`taskcolumn-${story.id}-TODO`}
               status="TODO"
               items={(story.tasks || []).filter(t => t.status === 'TODO')}
@@ -145,6 +152,7 @@ export default function SprintBoard({
               projectId={resolvedProjectId}
             />
             <KanbanColumn
+              title="In Progress"
               columnId={`taskcolumn-${story.id}-IN_PROGRESS`}
               status="IN_PROGRESS"
               items={(story.tasks || []).filter(t => t.status === 'IN_PROGRESS')}
@@ -158,6 +166,7 @@ export default function SprintBoard({
               projectId={resolvedProjectId}
             />
             <KanbanColumn
+              title="Done"
               columnId={`taskcolumn-${story.id}-DONE`}
               status="DONE"
               items={(story.tasks || []).filter(t => t.status === 'DONE')}

@@ -1,35 +1,52 @@
+import { Suspense, lazy } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { Toaster } from 'react-hot-toast';
 import { NotificationProvider } from './context/NotificationContext';
 import { SocketProvider } from './context/SocketContext';
 import ConnectionStatusBanner from './components/ConnectionStatusBanner';
 import { SidebarProvider } from './context/SidebarContext';
+import { DialogProvider } from './context/DialogContext';
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import UserStoryDetail from "./pages/UserStoryDetail";
-import CreateProject from "./pages/CreateProject";
-import Backlog from "./pages/Backlog";
-import EditProject from './pages/EditProject';
-import ManageMembers from './pages/ManageMembers';
-import BoardPage from './pages/Board';
-import StandupPage from './pages/StandupPage';
-import Reports from './pages/Reports';
-import SprintSummary from './pages/SprintSummary';
-import Settings from './pages/Settings';
-import PokerRoomPage from './pages/PokerRoomPage';
-import HallOfEstimatePage from './pages/HallOfEstimatePage';
-import OnboardingPage from './pages/OnboardingPage';
-import RetroPage from './pages/RetroPage';
+
+// Code-split heavy and secondary route views
+const UserStoryDetail = lazy(() => import("./pages/UserStoryDetail"));
+const CreateProject = lazy(() => import("./pages/CreateProject"));
+const Backlog = lazy(() => import("./pages/Backlog"));
+const EditProject = lazy(() => import('./pages/EditProject'));
+const ManageMembers = lazy(() => import('./pages/ManageMembers'));
+const BoardPage = lazy(() => import('./pages/Board'));
+const StandupPage = lazy(() => import('./pages/StandupPage'));
+const Reports = lazy(() => import('./pages/Reports'));
+const SprintSummary = lazy(() => import('./pages/SprintSummary'));
+const Settings = lazy(() => import('./pages/Settings'));
+const PokerRoomPage = lazy(() => import('./pages/PokerRoomPage'));
+const HallOfEstimatePage = lazy(() => import('./pages/HallOfEstimatePage'));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
+const RetroPage = lazy(() => import('./pages/RetroPage'));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen bg-surface flex items-center justify-center p-6">
+      <div className="flex flex-col items-center gap-3 text-on-surface-variant">
+        <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+        <span className="text-xs font-medium tracking-wide">Đang tải trang...</span>
+      </div>
+    </div>
+  );
+}
 
 function App() {
   return (
     <Router>
       <SocketProvider>
         <SidebarProvider>
+        <DialogProvider>
         <NotificationProvider>
           <ConnectionStatusBanner />
-          <Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
             <Route path="/" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
@@ -58,7 +75,9 @@ function App() {
             <Route path="/projects/:projectId/onboarding" element={<OnboardingPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
           </Routes>
+          </Suspense>
         </NotificationProvider>
+        </DialogProvider>
       </SidebarProvider>
       </SocketProvider>
       <Toaster position="bottom-right" toastOptions={{ duration: 4000 }} />

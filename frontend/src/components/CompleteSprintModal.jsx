@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import api from '../services/api';
+import { toast } from 'react-hot-toast';
 
 export default function CompleteSprintModal({ isOpen, onClose, sprint, stories = [], plannedSprints = [], onCompleted }) {
   const [moveTo, setMoveTo] = useState('BACKLOG');
@@ -22,15 +23,15 @@ export default function CompleteSprintModal({ isOpen, onClose, sprint, stories =
       onClose();
     } catch (err) {
       console.error("Lỗi khi kết thúc Sprint:", err);
-      alert(err.response?.data?.error || "Không thể kết thúc Sprint. Vui lòng kiểm tra lại.");
+      toast.error(err.response?.data?.error || "Không thể kết thúc Sprint. Vui lòng kiểm tra lại.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 animate-in fade-in duration-300">
-      <div className="bg-white rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden border border-outline-variant/10 animate-in zoom-in-95 duration-300">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
+      <div className="bg-surface-container-lowest rounded-xl w-full max-w-lg shadow-lg overflow-hidden border border-outline-variant/25">
         
         {/* Header */}
         <div className="p-8 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container-low">

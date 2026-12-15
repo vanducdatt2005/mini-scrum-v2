@@ -82,10 +82,10 @@ function MainLayoutContent({ children, activePage, header, showHeader = true, pr
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-h-screen md:ml-64 w-full transition-all duration-300">
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen md:ml-60 w-full transition-all duration-200">
         {showHeader && (header || <TopBar projectId={projectId} />)}
 
-        <main className={`flex-1 p-4 md:p-8 ${!showHeader ? 'pt-4' : ''}`}>
+        <main className={`flex-1 min-w-0 p-3 sm:p-5 md:p-6 ${!showHeader ? 'pt-4' : ''}`}>
           {children}
         </main>
       </div>

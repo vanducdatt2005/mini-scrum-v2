@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button, Input, Modal } from './ui';
 
 export default function JoinPokerModal({ isOpen, onClose }) {
   const [roomCode, setRoomCode] = useState('');
   const [error, setError] = useState('');
   const navigate = useNavigate();
-
-  if (!isOpen) return null;
 
   const handleJoin = (e) => {
     e.preventDefault();
@@ -32,59 +31,39 @@ export default function JoinPokerModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-surface-container-lowest border border-outline-variant/20 rounded-3xl p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between pb-3 border-b border-outline-variant/10 mb-4">
-          <div className="flex items-center gap-2 text-primary font-bold text-base">
-            <span className="material-symbols-outlined text-xl">style</span>
-            <h3>Tham gia phòng Planning Poker</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-full text-on-surface-variant hover:bg-surface-container-high transition-colors"
-          >
-            <span className="material-symbols-outlined text-lg">close</span>
-          </button>
-        </div>
-
-        <form onSubmit={handleJoin} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-              Mã phòng Poker (ví dụ: PKR-A1B2C)
-            </label>
-            <input
-              type="text"
-              value={roomCode}
-              onChange={(e) => {
-                setRoomCode(e.target.value);
-                if (error) setError('');
-              }}
-              placeholder="PKR-XXXXX"
-              className="w-full px-4 py-2.5 rounded-xl border border-outline-variant/30 bg-surface-container-low text-on-surface font-mono text-center tracking-wider text-sm focus:outline-none focus:ring-2 focus:ring-primary uppercase"
-              autoFocus
-            />
-            {error && <p className="text-error text-xs mt-1">{error}</p>}
-          </div>
-
-          <div className="flex gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-outline-variant/20 text-on-surface-variant hover:bg-surface-container-high transition-colors text-xs font-bold"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-md hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-1.5"
-            >
-              <span className="material-symbols-outlined text-sm">login</span>
-              Vào phòng
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Tham gia phòng Planning Poker"
+      icon="style"
+      zIndexClass="z-50"
+      footer={
+        <>
+          <Button variant="secondary" size="md" onClick={onClose} className="flex-1">
+            Hủy
+          </Button>
+          <Button type="submit" form="join-poker-form" size="md" icon="login" className="flex-1">
+            Vào phòng
+          </Button>
+        </>
+      }
+    >
+      <form id="join-poker-form" onSubmit={handleJoin}>
+        <Input
+          label="Mã phòng Poker (ví dụ: PKR-A1B2C)"
+          type="text"
+          value={roomCode}
+          onChange={(e) => {
+            setRoomCode(e.target.value);
+            if (error) setError('');
+          }}
+          placeholder="PKR-XXXXX"
+          error={error}
+          className="font-mono text-center tracking-wider uppercase"
+          autoFocus
+        />
+      </form>
+    </Modal>
   );
 }
 

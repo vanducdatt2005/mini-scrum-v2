@@ -22,15 +22,16 @@ import { useParams, useNavigate } from 'react-router-dom';
 import MainLayout from '../components/MainLayout';
 import ContributionChart from '../components/analytics/ContributionChart';
 import api, { getAvatarUrl } from '../services/api';
+import { Button } from '../components/ui/Primitives';
 
 // ── Màu sắc theo vai trò ──────────────────────────────────────
 const ROLE_STYLE = {
-  PO:       { label: 'Product Owner', cls: 'bg-amber-100 text-amber-700 border-amber-200' },
-  SM:       { label: 'Scrum Master',  cls: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
-  DEV:      { label: 'Developer',     cls: 'bg-blue-100 text-blue-700 border-blue-200' },
-  TESTER:   { label: 'QA Tester',     cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-  DESIGNER: { label: 'Designer',      cls: 'bg-purple-100 text-purple-700 border-purple-200' },
-  MEMBER:   { label: 'Member',        cls: 'bg-gray-100 text-gray-600 border-gray-200' },
+  PO:       { label: 'Product Owner', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25' },
+  SM:       { label: 'Scrum Master',  cls: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25' },
+  DEV:      { label: 'Developer',     cls: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25' },
+  TESTER:   { label: 'QA Tester',     cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' },
+  DESIGNER: { label: 'Designer',      cls: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/25' },
+  MEMBER:   { label: 'Member',        cls: 'bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant border-outline-variant/60 dark:border-[#2d3748]' },
 };
 
 const getRoleStyle = (role) => ROLE_STYLE[role] || ROLE_STYLE.MEMBER;
@@ -57,17 +58,15 @@ const formatSpecialMetric = (role, metric = {}) => {
 // ── Summary Cards ──────────────────────────────────────────────
 function SummaryCard({ icon, label, value, unit, accent }) {
   return (
-    <div className={`bg-white rounded-3xl border p-6 flex flex-col gap-2 shadow-sm
-      hover:-translate-y-1 transition-transform duration-300 border-outline-variant/10
-      relative overflow-hidden`}>
+    <div className="bg-surface-container-lowest dark:bg-[#161b24] rounded-xl border border-outline-variant/60 dark:border-[#2d3748] p-4 md:p-5 flex flex-col gap-1.5 shadow-2xs relative overflow-hidden">
       {/* Accent top bar */}
-      <div className={`absolute top-0 inset-x-0 h-1 rounded-t-3xl ${accent}`} />
-      <div className="text-2xl mt-1">{icon}</div>
-      <div className="text-xs font-black uppercase tracking-widest text-on-surface-variant/60 mt-1">
+      <div className={`absolute top-0 inset-x-0 h-1 ${accent}`} />
+      <div className="text-xl mt-0.5">{icon}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mt-0.5">
         {label}
       </div>
-      <div className="text-4xl font-black text-on-surface leading-none">{value}</div>
-      {unit && <div className="text-sm text-on-surface-variant font-medium">{unit}</div>}
+      <div className="text-2xl md:text-3xl font-bold text-on-surface tabular-nums leading-tight">{value}</div>
+      {unit && <div className="text-xs text-on-surface-variant font-medium">{unit}</div>}
     </div>
   );
 }
@@ -79,10 +78,10 @@ function SpecialMetricInput({ member, value, onChange }) {
   if (!['TESTER', 'DESIGNER'].includes(role)) return null;
 
   return (
-    <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/15 p-4">
+    <div className="bg-surface-container-low/60 dark:bg-[#1e2532] rounded-xl border border-outline-variant/60 dark:border-[#2d3748] p-4">
       <div className="flex items-center gap-3 mb-3">
-        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center
-          text-xs font-black text-primary">
+        <div className="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center
+          text-xs font-bold text-primary">
           {(member.fullName || '?').split(' ').slice(-1)[0]?.[0]?.toUpperCase()}
         </div>
         <div>
@@ -94,7 +93,7 @@ function SpecialMetricInput({ member, value, onChange }) {
       {role === 'TESTER' && (
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wide">
+            <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide">
               Test Cases chạy
             </span>
             <input
@@ -102,13 +101,13 @@ function SpecialMetricInput({ member, value, onChange }) {
               type="number" min="0"
               value={value?.testCases ?? ''}
               onChange={e => onChange({ ...value, testCases: parseInt(e.target.value) || 0 })}
-              className="w-full px-3 py-2 rounded-xl border border-outline-variant/20
-                bg-white text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-outline-variant/60 dark:border-[#2d3748]
+                bg-surface-container-lowest dark:bg-[#161b24] text-on-surface text-sm font-semibold focus:ring-2 focus:ring-primary/20 outline-none"
               placeholder="0"
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wide">
+            <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide">
               Bugs tìm thấy
             </span>
             <input
@@ -116,8 +115,8 @@ function SpecialMetricInput({ member, value, onChange }) {
               type="number" min="0"
               value={value?.bugsFound ?? ''}
               onChange={e => onChange({ ...value, bugsFound: parseInt(e.target.value) || 0 })}
-              className="w-full px-3 py-2 rounded-xl border border-outline-variant/20
-                bg-white text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-outline-variant/60 dark:border-[#2d3748]
+                bg-surface-container-lowest dark:bg-[#161b24] text-on-surface text-sm font-semibold focus:ring-2 focus:ring-primary/20 outline-none"
               placeholder="0"
             />
           </label>
@@ -127,7 +126,7 @@ function SpecialMetricInput({ member, value, onChange }) {
       {role === 'DESIGNER' && (
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wide">
+            <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide">
               Screens thiết kế
             </span>
             <input
@@ -135,13 +134,13 @@ function SpecialMetricInput({ member, value, onChange }) {
               type="number" min="0"
               value={value?.screens ?? ''}
               onChange={e => onChange({ ...value, screens: parseInt(e.target.value) || 0 })}
-              className="w-full px-3 py-2 rounded-xl border border-outline-variant/20
-                bg-white text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-outline-variant/60 dark:border-[#2d3748]
+                bg-surface-container-lowest dark:bg-[#161b24] text-on-surface text-sm font-semibold focus:ring-2 focus:ring-primary/20 outline-none"
               placeholder="0"
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wide">
+            <span className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wide">
               Components tạo
             </span>
             <input
@@ -149,8 +148,8 @@ function SpecialMetricInput({ member, value, onChange }) {
               type="number" min="0"
               value={value?.components ?? ''}
               onChange={e => onChange({ ...value, components: parseInt(e.target.value) || 0 })}
-              className="w-full px-3 py-2 rounded-xl border border-outline-variant/20
-                bg-white text-sm font-bold focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-outline-variant/60 dark:border-[#2d3748]
+                bg-surface-container-lowest dark:bg-[#161b24] text-on-surface text-sm font-semibold focus:ring-2 focus:ring-primary/20 outline-none"
               placeholder="0"
             />
           </label>
@@ -250,7 +249,7 @@ function ContributionRow({ c, index }) {
         <div className="flex justify-between items-center mb-1.5">
           <span className="text-base font-black text-on-surface">{pct.toFixed(1)}%</span>
         </div>
-        <div className="h-2 bg-black/5 rounded-full overflow-hidden">
+        <div className="h-2 bg-surface-container-low dark:bg-[#1e2532] rounded-full overflow-hidden">
           <div
             className={`h-full rounded-full ${barColor} transition-all duration-1000 ease-out`}
             style={{ width: `${pct}%` }}
@@ -375,43 +374,44 @@ export default function SprintSummary() {
 
   return (
     <MainLayout activePage="Reports" projectId={projectId}>
-      <div className="max-w-6xl mx-auto py-6 px-4 md:px-0">
+      <div className="max-w-6xl mx-auto py-2 md:py-4">
 
         {/* ── HEADER ── */}
-        <header className="mb-8 flex flex-col md:flex-row md:items-start justify-between gap-5">
+        <header className="mb-6 flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div>
             {/* Breadcrumb */}
-            <div className="flex items-center gap-2 text-xs text-on-surface-variant mb-3">
+            <div className="flex items-center gap-2 text-xs text-on-surface-variant mb-2">
               <button
+                type="button"
                 onClick={() => navigate(`/projects/${projectId}/reports`)}
-                className="hover:text-primary transition-colors font-semibold"
+                className="hover:text-primary transition-colors font-semibold cursor-pointer"
               >
                 Báo cáo
               </button>
               <span>›</span>
-              <span className="font-bold text-on-surface">Tổng kết Sprint</span>
+              <span className="font-semibold text-on-surface">Tổng kết Sprint</span>
             </div>
 
-            <h1 className="text-3xl font-black text-on-surface tracking-tight font-['Manrope']">
-              Tổng kết Sprint
+            <h1 className="text-2xl md:text-3xl font-bold text-on-surface tracking-tight font-['Manrope'] flex flex-wrap items-baseline gap-2">
+              <span>Tổng kết Sprint</span>
               {sprint?.name && (
-                <span className="ml-3 text-xl font-bold text-primary">· {sprint.name}</span>
+                <span className="text-base md:text-xl font-semibold text-primary">· {sprint.name}</span>
               )}
             </h1>
-            <p className="text-on-surface-variant font-medium mt-1">
+            <p className="text-sm text-on-surface-variant mt-1">
               Đánh giá mức độ đóng góp của từng thành viên trong Sprint này
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {/* Badge trạng thái Sprint */}
             {sprint?.status && (
-              <span className={`px-4 py-1.5 rounded-full text-xs font-black border uppercase tracking-wide ${
+              <span className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                 sprint.status === 'COMPLETED'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
                   : sprint.status === 'ACTIVE'
-                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                  : 'bg-gray-50 text-gray-600 border-gray-200'
+                  ? 'bg-primary/10 text-primary border-primary/25'
+                  : 'bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant border-outline-variant/60 dark:border-[#2d3748]'
               }`}>
                 {sprint.status === 'COMPLETED' ? '✅ Đã hoàn thành'
                   : sprint.status === 'ACTIVE' ? '🔵 Đang chạy'
@@ -421,16 +421,14 @@ export default function SprintSummary() {
 
             {/* Nút Generate (PO/SM) */}
             {isPOorSM && (
-              <button
+              <Button
                 id="btn-generate-summary"
+                size="sm"
+                icon="auto_awesome"
                 onClick={() => setShowGenForm(!showGenForm)}
-                className="flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary
-                  rounded-2xl font-bold text-sm hover:shadow-lg hover:shadow-primary/25
-                  transition-all active:scale-95"
               >
-                <span className="material-symbols-outlined text-lg leading-none">auto_awesome</span>
                 {summary ? 'Tái tạo tổng kết' : 'Tạo tổng kết'}
-              </button>
+              </Button>
             )}
           </div>
         </header>
@@ -447,8 +445,7 @@ export default function SprintSummary() {
 
         {/* ── GENERATE FORM (hiện khi chưa có summary hoặc khi bấm "Tái tạo") ── */}
         {(noSummary || showGenForm) && isPOorSM && (
-          <div className="mb-8 bg-white rounded-[2rem] border border-outline-variant/10
-            shadow-xl shadow-primary/5 p-8 animate-in slide-in-from-top-3 duration-300">
+          <div className="mb-6 bg-surface-container-lowest dark:bg-[#161b24] rounded-xl border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs p-5 md:p-6">
             <h2 className="text-lg font-black text-on-surface mb-2 flex items-center gap-2">
               <span className="material-symbols-outlined text-primary">settings_suggest</span>
               {summary ? 'Tái tạo Tổng kết Sprint' : 'Khởi tạo Tổng kết Sprint'}
@@ -533,7 +530,7 @@ export default function SprintSummary() {
 
             {/* ── SUMMARY CARDS ── */}
             <section aria-label="Thẻ tổng quan">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
                 <SummaryCard
                   icon="🎯" label="Tổng Story Points"
                   value={summary.totalSP}
@@ -563,13 +560,13 @@ export default function SprintSummary() {
 
             {/* ── BIỂU ĐỒ ĐÓNG GÓP ── */}
             <section aria-label="Biểu đồ đóng góp">
-              <div className="bg-white rounded-[3rem] border border-outline-variant/10
-                shadow-xl shadow-primary/5 p-8 md:p-10">
-                <div className="mb-6">
-                  <h2 className="text-xl font-black text-on-surface font-['Manrope']">
+              <div className="bg-surface-container-lowest dark:bg-[#161b24] rounded-xl border border-outline-variant/60 dark:border-[#2d3748]
+                shadow-2xs p-5 md:p-6">
+                <div className="mb-5">
+                  <h2 className="text-lg md:text-xl font-bold text-on-surface font-['Manrope']">
                     Phân Bổ Đóng Góp
                   </h2>
-                  <p className="text-sm text-on-surface-variant mt-1">
+                  <p className="text-xs md:text-sm text-on-surface-variant mt-1">
                     Tỉ lệ % đóng góp cuối cùng theo Story Points, giờ làm việc và vai trò
                   </p>
                 </div>
@@ -579,11 +576,11 @@ export default function SprintSummary() {
 
             {/* ── BẢNG CHI TIẾT ── */}
             <section aria-label="Bảng đóng góp cá nhân">
-              <div className="bg-white rounded-[3rem] border border-outline-variant/10
-                shadow-xl shadow-primary/5 overflow-hidden">
-                <div className="px-8 pt-8 pb-4 flex items-start justify-between flex-wrap gap-4">
+              <div className="bg-surface-container-lowest dark:bg-[#161b24] rounded-xl border border-outline-variant/60 dark:border-[#2d3748]
+                shadow-2xs overflow-hidden">
+                <div className="px-5 md:px-6 pt-5 pb-4 flex items-start justify-between flex-wrap gap-3">
                   <div>
-                    <h2 className="text-xl font-black text-on-surface font-['Manrope']">
+                    <h2 className="text-lg md:text-xl font-bold text-on-surface font-['Manrope']">
                       Bảng Đóng Góp Cá Nhân
                     </h2>
                     <p className="text-sm text-on-surface-variant mt-1">
@@ -633,8 +630,8 @@ export default function SprintSummary() {
             {/* ── GHI CHÚ / RETROSPECTIVE (PO/SM) ── */}
             {isPOorSM && (
               <section aria-label="Ghi chú tổng kết">
-                <div className="bg-white rounded-[2.5rem] border border-outline-variant/10
-                  shadow-lg shadow-primary/3 p-8">
+                <div className="bg-surface-container-lowest dark:bg-[#161b24] rounded-xl border border-outline-variant/60 dark:border-[#2d3748]
+                  shadow-2xs p-5 md:p-6">
                   <h2 className="text-lg font-black text-on-surface mb-1 flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary text-xl">edit_note</span>
                     Ghi chú Retrospective
@@ -671,12 +668,12 @@ export default function SprintSummary() {
             {/* ── GHI CHÚ READ-ONLY cho Member ── */}
             {!isPOorSM && summary.notes && (
               <section>
-                <div className="bg-amber-50 border border-amber-200 rounded-[2rem] p-6">
-                  <h2 className="text-sm font-black text-amber-700 uppercase tracking-widest mb-2 flex items-center gap-2">
+                <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-5">
+                  <h2 className="text-xs font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider mb-2 flex items-center gap-2">
                     <span className="material-symbols-outlined text-base">sticky_note_2</span>
                     Nhận xét từ PO/SM
                   </h2>
-                  <p className="text-sm text-amber-800 leading-relaxed">{summary.notes}</p>
+                  <p className="text-sm text-amber-900 dark:text-amber-200 leading-relaxed">{summary.notes}</p>
                 </div>
               </section>
             )}

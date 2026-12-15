@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { getSocket } from '../context/SocketContext';
 import { getPokerRoom, closePokerRoom, savePokerEstimate, finalizePokerEstimate, getAvatarUrl } from '../services/api';
 import { toast } from 'react-hot-toast';
@@ -45,6 +46,7 @@ export default function PokerRoomPage() {
   const { roomCode } = useParams();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+  const { confirm } = useDialog();
 
   const [loading, setLoading] = useState(true);
   const [errorState, setErrorState] = useState(null); // { message, isAccessDenied, projectName }
@@ -412,7 +414,7 @@ export default function PokerRoomPage() {
 
   // Đóng phòng Poker
   const handleCloseRoom = async () => {
-    if (!window.confirm('Bạn có chắc chắn muốn đóng phòng Planning Poker này?')) return;
+    if (!(await confirm({ title: 'Đóng phòng Poker', message: 'Bạn có chắc chắn muốn đóng phòng Planning Poker này?', confirmText: 'Đóng phòng' }))) return;
     setIsClosingRoom(true);
     try {
       await closePokerRoom(roomData.id);

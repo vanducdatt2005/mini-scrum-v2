@@ -1,9 +1,11 @@
 import { useDroppable } from '@dnd-kit/core';
 import UserStoryCard from "./UserStoryCard";
 import { toast } from 'react-hot-toast';
+import { useDialog } from '../context/DialogContext';
 
 export default function SprintSection({ sprint, stories = [], onMoveToBacklog, onAssign, onAssignId, onEdit, onDelete, onStatusChange, onStartClick, onCompleteClick, onCeremonyClick, userRole, selectedStories = [], onToggleSelect, onSelectAll, onAddTask, members = [] }) {
   const isManagement = userRole === "PO" || userRole === "SM";
+  const { confirm } = useDialog();
   const { setNodeRef, isOver } = useDroppable({
     id: `sprint-${sprint.id}`,
   });
@@ -12,7 +14,7 @@ export default function SprintSection({ sprint, stories = [], onMoveToBacklog, o
     ? Math.round((stories.filter(s => s.status === 'DONE').length / stories.length) * 100)
     : 0;
 
-  const handleStartSprint = () => {
+  const handleStartSprint = async () => {
     if (stories.length === 0) {
       toast.error('Không thể bắt đầu Sprint khi chưa có User Story/Task nào!');
       return;
@@ -20,17 +22,17 @@ export default function SprintSection({ sprint, stories = [], onMoveToBacklog, o
     if (onStartClick) {
       onStartClick(sprint, stories);
     } else {
-      if (window.confirm(`Bạn có chắc muốn bắt đầu ${sprint.name}?`)) {
+      if (await confirm({ title: 'Bắt đầu Sprint', message: `Bạn có chắc muốn bắt đầu ${sprint.name}?`, variant: 'primary', confirmText: 'Bắt đầu' })) {
         onStatusChange(sprint.id, 'ACTIVE');
       }
     }
   };
 
-  const handleCompleteSprint = () => {
+  const handleCompleteSprint = async () => {
     if (onCompleteClick) {
       onCompleteClick(sprint, stories);
     } else {
-      if (window.confirm(`Bạn có chắc muốn kết thúc ${sprint.name}?`)) {
+      if (await confirm({ title: 'Kết thúc Sprint', message: `Bạn có chắc muốn kết thúc ${sprint.name}?`, variant: 'primary', confirmText: 'Kết thúc' })) {
         onStatusChange(sprint.id, 'COMPLETED');
       }
     }

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import MainLayout from '../components/MainLayout';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import { getSocket } from '../hooks/useSocket';
 import { onSocketReconnect } from '../context/SocketContext';
 import api, {
@@ -69,6 +70,7 @@ export default function RetroPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { confirm } = useDialog();
 
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -585,7 +587,7 @@ export default function RetroPage() {
 
   // Xóa ghi chú (SCRUM-74)
   const handleDeleteNote = async (note) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa ghi chú này?')) {
+    if (!(await confirm({ title: 'Xóa ghi chú', message: 'Bạn có chắc chắn muốn xóa ghi chú này?', confirmText: 'Xóa' }))) {
       return;
     }
 

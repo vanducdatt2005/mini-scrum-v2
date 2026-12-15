@@ -187,7 +187,7 @@ export default function ActivityFeed({ projectId }) {
   // 1. Trạng thái lỗi phân quyền 403
   if (isForbidden) {
     return (
-      <div className="bg-surface border border-outline-variant rounded-xl p-5 shadow-sm text-center">
+      <div className="bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-5 shadow-2xs text-center">
         <div className="w-10 h-10 mx-auto rounded-full bg-error-container text-error flex items-center justify-center mb-2">
           <span className="material-symbols-outlined text-xl">lock</span>
         </div>
@@ -200,20 +200,20 @@ export default function ActivityFeed({ projectId }) {
   }
 
   return (
-    <div className="bg-surface border border-outline-variant rounded-xl p-5 shadow-sm flex flex-col h-full max-h-[500px]">
-      <div className="flex items-center justify-between pb-3 mb-3 border-b border-outline-variant">
+    <div className="bg-surface-container-lowest border border-outline-variant/60 dark:border-[#2d3748] rounded-xl p-5 shadow-2xs flex flex-col h-full max-h-[460px]">
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-outline-variant/40 dark:border-[#2d3748]">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-xl">dynamic_feed</span>
-          <h3 className="font-semibold text-sm text-on-surface">Hoạt động gần đây</h3>
+          <span className="material-symbols-outlined text-primary text-[18px]">dynamic_feed</span>
+          <h3 className="font-['Manrope'] font-bold text-sm text-on-surface">Hoạt động gần đây</h3>
         </div>
-        <span className="text-[11px] font-medium text-primary px-2 py-0.5 rounded-full bg-primary/10">
+        <span className="text-[11px] font-medium text-primary px-2 py-0.5 rounded-md bg-primary/10">
           Realtime
         </span>
       </div>
 
       <div 
         ref={containerRef} 
-        className="flex-1 overflow-y-auto pr-1 space-y-3"
+        className="flex-1 overflow-y-auto pr-1.5 space-y-2.5 custom-scrollbar"
       >
         {loading ? (
           <div className="py-8 flex flex-col items-center justify-center gap-2 text-on-surface-variant">
@@ -255,7 +255,7 @@ export default function ActivityFeed({ projectId }) {
                       {actorName.charAt(0).toUpperCase()}
                     </div>
                   )}
-                  <span className="material-symbols-outlined absolute -bottom-1 -right-1 text-[12px] bg-surface rounded-full p-0.5 text-on-surface-variant shadow-xs">
+                  <span className="material-symbols-outlined absolute -bottom-1 -right-1 text-[12px] bg-surface-container-lowest rounded-full p-0.5 text-on-surface-variant shadow-xs">
                     {getActionIcon(item.action, item.targetType)}
                   </span>
                 </div>
@@ -267,7 +267,7 @@ export default function ActivityFeed({ projectId }) {
                     <span className="text-on-surface-variant">{actionText}</span>{' '}
                     <span className="font-medium text-primary break-words">{targetTitle}</span>
                   </p>
-                  <span className="text-[10px] text-on-surface-variant/70 mt-1 block">
+                  <span className="text-[11px] text-on-surface-variant mt-1 block">
                     {relativeTime}
                   </span>
                 </div>

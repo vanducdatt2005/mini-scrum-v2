@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api, { deleteProject, getProjectInviteCode, regenerateInviteCode } from '../services/api';
+import { useDialog } from '../context/DialogContext';
+import { toast } from 'react-hot-toast';
+import MainLayout from '../components/MainLayout';
+import { Badge, Button, Card } from '../components/ui/Primitives';
 
 const ROLES = ['PO', 'SM', 'MEMBER'];
 const ROLE_STYLE = {
@@ -12,6 +16,7 @@ const ROLE_STYLE = {
 export default function ManageMembers() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const { confirm } = useDialog();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -85,7 +90,7 @@ export default function ManageMembers() {
   };
 
   const handleRegenerateCode = async () => {
-    if (!window.confirm("Bạn có chắc chắn muốn tạo lại mã mời mới? Mã mời cũ sẽ bị vô hiệu hóa ngay lập tức.")) return;
+    if (!(await confirm({ title: 'Tạo lại mã mời', message: 'Bạn có chắc chắn muốn tạo lại mã mời mới? Mã mời cũ sẽ bị vô hiệu hóa ngay lập tức.', confirmText: 'Tạo lại' }))) return;
     setIsRegenerating(true);
     try {
       const res = await regenerateInviteCode(projectId);
@@ -132,7 +137,7 @@ export default function ManageMembers() {
   };
 
   const handleKick = async (userId, userName) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa ${userName} khỏi dự án? Mọi task đang gán cho người này sẽ trở về trạng thái 'Chưa gán'.`)) return;
+    if (!(await confirm({ title: 'Xóa thành viên', message: `Bạn có chắc chắn muốn xóa ${userName} khỏi dự án? Mọi task đang gán cho người này sẽ trở về trạng thái 'Chưa gán'.`, confirmText: 'Xóa' }))) return;
     setError(null); setSuccess(null); setUpdatingId(userId);
     try {
       await api.delete(`/project/${projectId}/members/${userId}`);
@@ -147,15 +152,15 @@ export default function ManageMembers() {
   };
 
   const handleDeleteProject = async () => {
-    const confirm1 = window.confirm("CẢNH BÁO: Hành động này sẽ xóa vĩnh viễn dự án và toàn bộ dữ liệu liên quan. Bạn có chắc chắn muốn tiếp tục?");
+    const confirm1 = await confirm({ title: 'Xóa dự án', message: 'CẢNH BÁO: Hành động này sẽ xóa vĩnh viễn dự án và toàn bộ dữ liệu liên quan. Bạn có chắc chắn muốn tiếp tục?', confirmText: 'Tiếp tục' });
     if (!confirm1) return;
 
-    const confirm2 = window.confirm("Xác nhận lần cuối: Bạn thực sự muốn XÓA VĨNH VIỄN dự án này?");
+    const confirm2 = await confirm({ title: 'Xác nhận lần cuối', message: 'Bạn thực sự muốn XÓA VĨNH VIỄN dự án này?', confirmText: 'Xóa vĩnh viễn' });
     if (!confirm2) return;
 
     try {
       await deleteProject(projectId);
-      alert("Dự án đã được xóa thành công.");
+      toast.success("Dự án đã được xóa thành công.");
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.error || 'Lỗi khi xóa dự án.');
@@ -172,106 +177,115 @@ export default function ManageMembers() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-container-lowest font-['Inter']">
-      <nav className="bg-surface-container h-16 flex items-center justify-between px-6 border-b border-outline-variant/10">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary">
-            <span className="material-symbols-outlined text-lg">group</span>
+    <MainLayout activePage="Team" projectId={projectId}>
+      <div className="max-w-4xl mx-auto space-y-5">
+        {/* Top Breadcrumb */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-outline-variant/60 dark:border-[#2d3748]">
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="arrow_back"
+              onClick={() => navigate(`/projects/${projectId}/backlog`)}
+            >
+              Quay lại dự án
+            </Button>
+            <span className="text-xs text-on-surface-variant">/</span>
+            <span className="text-xs font-medium text-on-surface-variant">Quản lý Team</span>
           </div>
-          <span className="font-bold text-on-surface tracking-tight">Mini Scrum • Quản lý Team</span>
+          {isManagement && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-primary">explore</span>}
+              onClick={() => navigate(`/projects/${projectId}/onboarding`)}
+            >
+              Tiến độ Onboarding
+            </Button>
+          )}
         </div>
-        <button 
-          onClick={() => navigate(`/projects/${projectId}/backlog`)}
-          className="px-4 py-2 bg-surface text-primary border border-primary/20 rounded-xl text-sm font-bold hover:bg-primary/5 transition-all"
-        >
-          ← Back to Project
-        </button>
-      </nav>
 
-      <main className="max-w-4xl mx-auto py-10 px-6">
-        <div className="bg-white rounded-3xl shadow-xl shadow-surface-variant/5 border border-outline-variant/10 overflow-hidden">
+        <Card padding="p-0 overflow-hidden">
           {/* Header section */}
-          <div className="p-6 md:p-8 border-b border-outline-variant/10 bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex-1">
-              <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-2xl md:text-3xl font-extrabold text-on-surface tracking-tighter">Thành viên Dự án</h1>
+          <div className="p-5 md:p-6 border-b border-outline-variant/60 dark:border-[#2d3748] bg-surface-container-low/50 dark:bg-[#1e2532]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2.5 mb-1">
+                <h1 className="text-xl md:text-2xl font-bold text-on-surface tracking-tight font-['Manrope']">
+                  Thành viên Dự án
+                </h1>
                 {isPO && (
-                  <button 
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    icon="edit"
                     onClick={() => navigate(`/projects/${projectId}/edit`)}
-                    className="p-2 bg-primary/10 text-primary rounded-xl hover:bg-primary hover:text-on-primary transition-all shadow-sm"
                     title="Chỉnh sửa thông tin dự án"
-                  >
-                    <span className="material-symbols-outlined text-sm">edit</span>
-                  </button>
+                  />
                 )}
               </div>
-              <p className="text-sm text-on-surface-variant font-medium max-w-lg">
-                {isPO ? 'Bạn là Product Owner (PO) — có quyền thay đổi vai trò, tạo lại mã mời và xóa thành viên.' : isManagement ? 'Bạn là Scrum Master (SM) — có quyền thay đổi vai trò và mời thành viên.' : 'Bạn đang xem danh sách thành viên dự án.'}
+              <p className="text-xs md:text-sm text-on-surface-variant max-w-lg">
+                {isPO
+                  ? 'Bạn là Product Owner (PO) — có quyền thay đổi vai trò, tạo lại mã mời và xóa thành viên.'
+                  : isManagement
+                  ? 'Bạn là Scrum Master (SM) — có quyền thay đổi vai trò và mời thành viên.'
+                  : 'Bạn đang xem danh sách thành viên dự án.'}
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              {isManagement && (
-                <button
-                  onClick={() => navigate(`/projects/${projectId}/onboarding`)}
-                  className="px-4 py-3 bg-white border border-outline-variant/20 text-on-surface rounded-2xl text-xs font-bold hover:border-primary/40 hover:text-primary transition-all flex items-center gap-2 shadow-sm"
-                >
-                  <span className="material-symbols-outlined text-base text-primary">explore</span>
-                  <span>Tiến độ Onboarding</span>
-                </button>
-              )}
-              <div className="bg-primary/5 px-4 py-3 rounded-2xl flex md:flex-col items-center justify-between md:justify-center min-w-[100px] gap-2">
-                <span className="text-2xl font-black text-primary leading-none">{members.length}</span>
-                <span className="text-[10px] font-bold text-primary/60 uppercase tracking-widest">Members</span>
-              </div>
+            <div className="bg-surface-container-lowest dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] px-4 py-2.5 rounded-xl flex sm:flex-col items-center justify-between sm:justify-center min-w-[96px] gap-1 shrink-0">
+              <span className="text-2xl font-bold text-primary tabular-nums leading-none">{members.length}</span>
+              <span className="text-[11px] font-medium text-on-surface-variant">Members</span>
             </div>
           </div>
 
-          <div className="p-6 md:p-8">
+          <div className="p-5 md:p-6 space-y-6">
             {/* US-059: GOOGLE CLASSROOM STYLE INVITE CODE SECTION */}
-            <div className="mb-10 p-6 bg-gradient-to-br from-primary/5 via-primary/[0.08] to-transparent rounded-3xl border border-primary/20 shadow-sm">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="material-symbols-outlined text-primary text-xl">vpn_key</span>
-                    <h3 className="text-sm font-black text-primary uppercase tracking-wider">Mã mời tham gia dự án (Invite Code)</h3>
+            <div className="p-4 md:p-5 bg-surface-container-low/60 dark:bg-[#1e2532] rounded-xl border border-primary/25 dark:border-[#2d3748]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="material-symbols-outlined text-primary text-[18px]">vpn_key</span>
+                    <h3 className="text-xs font-bold text-primary uppercase tracking-wider">
+                      Mã mời tham gia dự án (Invite Code)
+                    </h3>
                   </div>
                   <p className="text-xs text-on-surface-variant max-w-md leading-relaxed">
-                    Chia sẻ mã mời này để bất kỳ ai cũng có thể tự nhập và tham gia dự án ngay lập tức (như Google Classroom), không cần gửi lời mời từng người.
+                    Chia sẻ mã mời này để bất kỳ ai cũng có thể tự nhập và tham gia dự án ngay lập tức, không cần gửi lời mời từng người.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 bg-white p-3.5 px-5 rounded-2xl shadow-sm border border-primary/15 self-start md:self-auto">
+                <div className="flex items-center justify-between gap-3 bg-surface-container-lowest dark:bg-[#161b24] px-4 py-3 rounded-xl border border-outline-variant/60 dark:border-[#2d3748] shrink-0">
                   <div className="flex flex-col">
-                    <span className="text-[9px] font-bold text-on-surface-variant/70 uppercase tracking-widest">Mã mời</span>
-                    <span className="text-2xl font-mono font-black text-primary tracking-widest select-all">
+                    <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider">Mã mời</span>
+                    <span className="text-xl font-mono font-bold text-primary tracking-widest select-all">
                       {inviteCode || "------"}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 ml-3 pl-3 border-l border-outline-variant/15">
-                    <button
+                  <div className="flex items-center gap-2 pl-3 border-l border-outline-variant/50 dark:border-[#2d3748]">
+                    <Button
+                      size="sm"
+                      icon={copied ? 'check' : 'content_copy'}
                       onClick={handleCopyCode}
                       disabled={!inviteCode}
-                      className="px-3 py-2 bg-primary text-white hover:opacity-90 active:scale-95 rounded-xl transition-all shadow-sm flex items-center gap-1.5 text-xs font-bold"
+                      className="whitespace-nowrap shrink-0"
                       title="Sao chép mã mời"
                     >
-                      <span className="material-symbols-outlined text-base">
-                        {copied ? 'check' : 'content_copy'}
-                      </span>
-                      <span>{copied ? 'Đã sao chép!' : 'Sao chép'}</span>
-                    </button>
+                      {copied ? 'Đã sao chép' : 'Sao chép'}
+                    </Button>
 
                     {isManagement && (
-                      <button
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={
+                          <span className={`material-symbols-outlined text-[18px] ${isRegenerating ? 'animate-spin' : ''}`}>
+                            autorenew
+                          </span>
+                        }
                         onClick={handleRegenerateCode}
                         disabled={isRegenerating}
-                        className="p-2 bg-surface-container text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-xl transition-all text-xs font-bold flex items-center justify-center"
                         title="Tạo lại mã mời mới (mã cũ sẽ bị vô hiệu)"
-                      >
-                        <span className={`material-symbols-outlined text-lg ${isRegenerating ? 'animate-spin' : ''}`}>
-                          autorenew
-                        </span>
-                      </button>
+                      />
                     )}
                   </div>
                 </div>
@@ -280,42 +294,48 @@ export default function ManageMembers() {
 
             {/* DIRECT SMART INVITE SECTION */}
             {isManagement && (
-              <div className="mb-10 relative">
-                <label className="block text-xs font-black text-primary uppercase tracking-widest mb-3 px-1">Hoặc mời trực tiếp qua Email / Tên</label>
-                <div className="relative group">
-                  <div className={`flex items-center gap-3 bg-white border ${searchQuery ? 'border-primary shadow-lg shadow-primary/5' : 'border-outline-variant/10'} rounded-2xl px-5 py-4 focus-within:ring-4 focus-within:ring-primary/10 transition-all`}>
-                    <span className="material-symbols-outlined text-primary/60 group-focus-within:text-primary transition-colors">person_add</span>
-                    <input 
-                      type="text" 
+              <div className="relative">
+                <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">
+                  Hoặc mời trực tiếp qua Email / Tên
+                </label>
+                <div className="relative">
+                  <div
+                    className={`flex items-center gap-3 bg-surface-container-low/70 dark:bg-[#1e2532] border ${
+                      searchQuery ? 'border-primary ring-2 ring-primary/15' : 'border-outline-variant/60 dark:border-[#2d3748]'
+                    } rounded-lg px-3.5 min-h-[44px] transition-colors`}
+                  >
+                    <span className="material-symbols-outlined text-on-surface-variant text-[18px]">person_add</span>
+                    <input
+                      type="text"
                       placeholder="Tìm theo Tên hoặc Email..."
-                      className="bg-transparent border-none outline-none flex-1 text-sm font-medium text-on-surface placeholder:text-on-surface-variant/40"
+                      className="bg-transparent border-none outline-none flex-1 text-sm font-medium text-on-surface placeholder:text-on-surface-variant/60"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    {isSearching && <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />}
+                    {isSearching && <div className="w-4 h-4 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />}
                   </div>
 
                   {/* Suggestions Dropdown */}
                   {suggestions.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-3 bg-white rounded-3xl shadow-2xl border border-outline-variant/10 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-surface-container-lowest dark:bg-[#161b24] rounded-xl shadow-lg border border-outline-variant/60 dark:border-[#2d3748] overflow-hidden z-50">
                       {suggestions.map(user => (
                         <button
                           key={user.id}
                           onClick={() => handleInvite(user)}
                           disabled={isInviting || members.some(m => m.userId === user.id)}
-                          className="w-full flex items-center justify-between p-5 hover:bg-primary/5 transition-all text-left border-b border-outline-variant/5 last:border-0 group/item"
+                          className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-container-low dark:hover:bg-[#1e2532] transition-colors text-left border-b border-outline-variant/40 dark:border-[#2d3748] last:border-0 group/item cursor-pointer"
                         >
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center font-black text-sm">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-full bg-primary/15 text-primary flex items-center justify-center font-bold text-sm">
                               {user.fullName.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                              <div className="font-bold text-on-surface text-sm">{user.fullName}</div>
-                              <div className="text-xs text-on-surface-variant italic">{user.email}</div>
+                              <div className="font-semibold text-on-surface text-sm">{user.fullName}</div>
+                              <div className="text-xs text-on-surface-variant">{user.email}</div>
                             </div>
                           </div>
                           {members.some(m => m.userId === user.id) ? (
-                            <span className="text-[10px] font-black text-on-surface-variant/40 uppercase tracking-widest px-3 py-1 bg-surface-container rounded-full">Đã tham gia</span>
+                            <Badge variant="neutral">Đã tham gia</Badge>
                           ) : (
                             <span className="material-symbols-outlined text-primary opacity-0 group-hover/item:opacity-100 transition-opacity">send</span>
                           )}
@@ -328,46 +348,51 @@ export default function ManageMembers() {
             )}
 
             {error && (
-              <div className="mb-6 p-4 bg-error-container text-on-error-container rounded-2xl flex items-center gap-3 text-sm font-bold animate-in slide-in-from-top-2">
-                <span className="material-symbols-outlined">warning</span> {error}
+              <div className="p-3.5 bg-error/10 border border-error/25 text-error rounded-lg flex items-center gap-2.5 text-sm font-medium">
+                <span className="material-symbols-outlined text-[18px]">warning</span>
+                <span>{error}</span>
               </div>
             )}
             {success && (
-              <div className="mb-6 p-4 bg-emerald-100 text-emerald-800 rounded-2xl flex items-center gap-3 text-sm font-bold animate-in slide-in-from-top-2">
-                <span className="material-symbols-outlined">check_circle</span> {success}
+              <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center gap-2.5 text-sm font-medium">
+                <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                <span>{success}</span>
               </div>
             )}
 
             {loading ? (
-              <div className="py-20 flex flex-col items-center gap-4 text-on-surface-variant">
-                <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-                <span className="text-sm font-bold">Đang tải danh sách...</span>
+              <div className="py-16 flex flex-col items-center gap-3 text-on-surface-variant">
+                <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+                <span className="text-xs font-medium">Đang tải danh sách...</span>
               </div>
             ) : members.length === 0 ? (
-              <div className="py-20 text-center text-on-surface-variant opacity-60">
-                <span className="material-symbols-outlined text-5xl mb-3">person_search</span>
-                <p className="font-bold">Chưa có thành viên nào.</p>
+              <div className="py-16 text-center text-on-surface-variant">
+                <span className="material-symbols-outlined text-4xl mb-2 opacity-50">person_search</span>
+                <p className="text-sm font-medium">Chưa có thành viên nào.</p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-2.5">
                 {members.map((member) => (
-                  <div key={member.userId} className="group flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl border border-outline-variant/10 hover:bg-surface-container-low transition-all gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className={`w-12 h-12 rounded-full ${avatarColor(member.user.fullName)} flex items-center justify-center text-on-primary font-bold text-lg ring-4 ring-white shadow-sm shrink-0`}>
+                  <div
+                    key={member.userId}
+                    className="group flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl bg-surface-container-low/50 dark:bg-[#1e2532] border border-outline-variant/60 dark:border-[#2d3748] hover:border-primary/40 transition-colors gap-3"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className={`w-10 h-10 rounded-full ${avatarColor(member.user.fullName)} flex items-center justify-center text-on-primary font-bold text-sm shrink-0`}>
                         {member.user.fullName?.charAt(0).toUpperCase() || '?'}
                       </div>
-                      <div className="overflow-hidden">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-on-surface truncate">{member.user.fullName}</span>
+                          <span className="font-semibold text-sm text-on-surface truncate">{member.user.fullName}</span>
                           {member.userId === currentUser.id && (
-                            <span className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] font-black rounded-full uppercase tracking-widest shrink-0">Bạn</span>
+                            <Badge variant="primary">Bạn</Badge>
                           )}
                         </div>
-                        <p className="text-xs text-on-surface-variant font-medium opacity-70 truncate">{member.user.email}</p>
+                        <p className="text-xs text-on-surface-variant truncate">{member.user.email}</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-none pt-3 sm:pt-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 border-t border-outline-variant/40 dark:border-[#2d3748] sm:border-none pt-3 sm:pt-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {isManagement && (() => {
                           const completedCount = Array.isArray(member.onboardingChecklist)
@@ -377,49 +402,49 @@ export default function ManageMembers() {
                           const badgeMap = {
                             COMPLETED: {
                               text: "Hoàn tất Onboarding",
-                              cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                              cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
                               icon: "verified",
                             },
                             IN_PROGRESS: {
                               text: `Onboarding ${completedCount}/5`,
-                              cls: "bg-blue-50 text-blue-700 border-blue-200",
+                              cls: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25",
                               icon: "checklist",
                             },
                             SKIPPED: {
                               text: `Để sau (${completedCount}/5)`,
-                              cls: "bg-amber-50 text-amber-700 border-amber-200",
+                              cls: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25",
                               icon: "pause_circle",
                             },
                             NOT_STARTED: {
                               text: "Chưa Onboarding",
-                              cls: "bg-slate-100 text-slate-600 border-slate-200",
+                              cls: "bg-surface-container-low dark:bg-[#161b24] text-on-surface-variant border-outline-variant/50 dark:border-[#2d3748]",
                               icon: "hourglass_empty",
                             },
                           };
                           const badge = badgeMap[status] || badgeMap.NOT_STARTED;
                           return (
-                            <div className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-xl ${badge.cls}`}>
-                              <span className="material-symbols-outlined text-sm">{badge.icon}</span>
-                              <span className="text-[10px] font-black uppercase tracking-widest">{badge.text}</span>
+                            <div className={`flex items-center gap-1.5 px-2.5 py-1 border rounded-md ${badge.cls}`}>
+                              <span className="material-symbols-outlined text-[14px]">{badge.icon}</span>
+                              <span className="text-[11px] font-semibold">{badge.text}</span>
                             </div>
                           );
                         })()}
 
                         {member.status === 'PENDING' && (
-                          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-xl">
-                            <span className="material-symbols-outlined text-sm">schedule</span>
-                            <span className="text-[10px] font-black uppercase tracking-widest">Đang chờ</span>
-                          </div>
+                          <Badge variant="warning">
+                            <span className="material-symbols-outlined text-[14px]">schedule</span>
+                            Đang chờ
+                          </Badge>
                         )}
 
                         {isPO && member.userId !== currentUser.id && (
-                          <button 
+                          <Button
+                            variant="danger"
+                            size="xs"
+                            icon="person_remove"
                             onClick={() => handleKick(member.userId, member.user.fullName)}
-                            className="p-2 text-error hover:bg-error/10 rounded-xl transition-all"
                             title="Xóa thành viên"
-                          >
-                            <span className="material-symbols-outlined text-lg">person_remove</span>
-                          </button>
+                          />
                         )}
                       </div>
 
@@ -429,14 +454,14 @@ export default function ManageMembers() {
                             value={member.role}
                             disabled={updatingId === member.userId}
                             onChange={(e) => handleRoleChange(member.userId, e.target.value)}
-                            className="appearance-none bg-surface-container-high px-4 py-2 pr-10 rounded-xl text-[11px] font-black text-on-surface-variant border-none focus:ring-4 focus:ring-primary/10 outline-none cursor-pointer transition-all uppercase tracking-widest"
+                            className="appearance-none bg-surface-container-lowest dark:bg-[#161b24] border border-outline-variant/60 dark:border-[#2d3748] px-3 py-1.5 pr-8 rounded-lg text-xs font-semibold text-on-surface focus:ring-2 focus:ring-primary/20 outline-none cursor-pointer"
                           >
                             {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
                           </select>
-                          <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none opacity-50 text-primary">expand_more</span>
+                          <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none text-on-surface-variant">expand_more</span>
                         </div>
                       ) : (
-                        <span className={`px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-widest ${ROLE_STYLE[member.role]}`}>
+                        <span className={`px-2.5 py-1 rounded-md text-xs font-semibold ${ROLE_STYLE[member.role]}`}>
                           {member.role}
                         </span>
                       )}
@@ -446,32 +471,34 @@ export default function ManageMembers() {
               </div>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* Danger Zone - Only for PO */}
         {isPO && (
-          <div className="mt-12 bg-white rounded-[2.5rem] p-8 shadow-2xl shadow-error/5 border border-error/10 animate-in fade-in slide-in-from-bottom-8 duration-700">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <Card className="border-error/30 dark:border-error/35">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-xl font-black text-error mb-2 flex items-center gap-2">
-                  <span className="material-symbols-outlined">warning</span>
+                <h3 className="text-base font-bold text-error mb-1 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px]">warning</span>
                   Danger Zone
                 </h3>
-                <p className="text-sm text-on-surface-variant font-medium">
+                <p className="text-xs md:text-sm text-on-surface-variant">
                   Xóa vĩnh viễn dự án này và toàn bộ dữ liệu liên quan. Hành động này không thể hoàn tác.
                 </p>
               </div>
-              <button
+              <Button
+                variant="danger"
+                size="md"
+                icon="delete_forever"
                 onClick={handleDeleteProject}
-                className="px-8 py-4 bg-error/10 text-error rounded-2xl font-black text-sm border border-error/20 hover:bg-error hover:text-white transition-all flex items-center justify-center gap-3 shadow-lg shadow-error/10"
+                className="whitespace-nowrap shrink-0"
               >
-                <span className="material-symbols-outlined">delete_forever</span>
-                XÓA DỰ ÁN
-              </button>
+                Xóa dự án
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
-      </main>
-    </div>
+      </div>
+    </MainLayout>
   );
 }

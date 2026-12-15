@@ -5,6 +5,7 @@ import BurndownChart from '../components/analytics/BurndownChart';
 import VelocityChart from '../components/analytics/VelocityChart';
 import WeeklyMoodChart from '../components/WeeklyMoodChart';
 import api from '../services/api';
+import { toast } from 'react-hot-toast';
 
 export default function Reports() {
   const { projectId } = useParams();
@@ -99,7 +100,7 @@ export default function Reports() {
       link.remove();
     } catch (error) {
       console.error("Export failed", error);
-      alert("Lỗi khi xuất báo cáo");
+      toast.error("Lỗi khi xuất báo cáo");
     }
   };
 
@@ -107,56 +108,60 @@ export default function Reports() {
 
   return (
     <MainLayout activePage="Reports" projectId={projectId}>
-      <div className="max-w-6xl mx-auto py-6">
+      <div className="max-w-6xl mx-auto py-2 md:py-4">
         {/* ── HEADER ── */}
-        <header className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6 px-4 md:px-0">
+        <header className="mb-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <h1 className="text-4xl font-black text-on-surface tracking-tighter mb-2 font-['Manrope']">
+            <h1 className="text-2xl md:text-3xl font-bold text-on-surface tracking-tight mb-1 font-['Manrope']">
               Báo cáo &amp; Phân tích
             </h1>
-            <p className="text-on-surface-variant font-medium">Theo dõi hiệu suất và tiến độ của Sprint</p>
+            <p className="text-sm text-on-surface-variant">Theo dõi hiệu suất và tiến độ của Sprint</p>
           </div>
 
-          {/* Tab switcher */}
-          <div className="flex bg-surface-container-high p-1 rounded-2xl border border-outline-variant/10 w-full md:w-auto">
+          {/* Tab switcher (2x2 grid gọn trên Mobile, inline flex trên Desktop) */}
+          <div className="grid grid-cols-2 sm:inline-flex bg-surface-container-low dark:bg-[#161b24] p-1 rounded-xl border border-outline-variant/60 dark:border-[#2d3748] gap-1 w-full lg:w-auto">
             <button
+              type="button"
               onClick={() => setActiveTab('burndown')}
-              className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'burndown'
-                  ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
-                  : 'text-on-surface-variant hover:text-primary'
+                  ? 'bg-primary text-on-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               Burndown
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('velocity')}
-              className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'velocity'
-                  ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
-                  : 'text-on-surface-variant hover:text-primary'
+                  ? 'bg-primary text-on-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               Velocity
             </button>
             <button
+              type="button"
               id="tab-summary"
               onClick={() => setActiveTab('summary')}
-              className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'summary'
-                  ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
-                  : 'text-on-surface-variant hover:text-primary'
+                  ? 'bg-primary text-on-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               Tổng kết
             </button>
             <button
+              type="button"
               id="tab-mood"
               onClick={() => setActiveTab('mood')}
-              className={`flex-1 md:flex-none px-6 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`min-h-[38px] px-3 sm:px-4 py-1.5 rounded-lg font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap ${
                 activeTab === 'mood'
-                  ? 'bg-primary text-on-primary shadow-lg shadow-primary/20'
-                  : 'text-on-surface-variant hover:text-primary'
+                  ? 'bg-primary text-on-primary shadow-2xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
               }`}
             >
               Mood tuần
@@ -167,43 +172,41 @@ export default function Reports() {
         {/* ── BODY ── */}
         {!isAuthorized ? (
           /* Không có quyền */
-          <div className="flex flex-col items-center justify-center py-20 px-6 animate-in fade-in zoom-in duration-500">
-            <div className="bg-white/80 backdrop-blur-xl p-12 md:p-16 rounded-[4rem] border border-outline-variant/10 shadow-2xl shadow-primary/10 text-center max-w-2xl relative overflow-hidden">
-              <div className="absolute -top-24 -right-24 w-48 h-48 bg-error/5 rounded-full blur-3xl" />
-              <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-primary/5 rounded-full blur-3xl" />
+          <div className="flex flex-col items-center justify-center py-14 px-4">
+            <div className="bg-surface-container-lowest p-8 md:p-10 rounded-xl border border-outline-variant/20 shadow-xs text-center max-w-xl relative overflow-hidden">
               <div className="relative z-10">
-                <div className="w-28 h-28 bg-gradient-to-br from-error/20 to-error/5 text-error rounded-[2.5rem] flex items-center justify-center mx-auto mb-10 shadow-inner">
-                  <span className="material-symbols-outlined text-6xl leading-none">lock_person</span>
+                <div className="w-16 h-16 bg-error/10 text-error rounded-xl flex items-center justify-center mx-auto mb-6">
+                  <span className="material-symbols-outlined text-4xl leading-none">lock_person</span>
                 </div>
-                <h2 className="text-4xl font-black text-on-surface mb-6 font-['Manrope'] tracking-tight">
+                <h2 className="text-2xl md:text-3xl font-bold text-on-surface mb-4 font-['Manrope'] tracking-tight">
                   Quyền truy cập hạn chế
                 </h2>
-                <p className="text-on-surface-variant font-medium text-lg leading-relaxed mb-10">
+                <p className="text-on-surface-variant font-medium text-sm md:text-base leading-relaxed mb-8">
                   Rất tiếc! Bạn đang đăng nhập với tư cách là{' '}
-                  <span className="text-primary font-black px-2 py-1 bg-primary/5 rounded-lg border border-primary/10">Member</span>.{' '}
+                  <span className="text-primary font-bold px-2 py-0.5 bg-primary/10 rounded-md border border-primary/15">Member</span>.{' '}
                   Dữ liệu phân tích chuyên sâu và báo cáo Sprint chỉ dành riêng cho{' '}
                   <span className="text-on-surface font-bold">Product Owner</span> và{' '}
                   <span className="text-on-surface font-bold">Scrum Master</span>.
                 </p>
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                   <button
                     onClick={() => window.history.back()}
-                    className="group px-10 py-4 bg-primary text-on-primary rounded-2xl font-black text-sm hover:shadow-2xl hover:shadow-primary/30 transition-all flex items-center gap-3 active:scale-95"
+                    className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 bg-primary text-on-primary rounded-lg font-semibold text-sm hover:bg-primary/95 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <span className="material-symbols-outlined text-xl group-hover:-translate-x-1 transition-transform">arrow_back</span>
+                    <span className="material-symbols-outlined text-lg">arrow_back</span>
                     Quay lại trang trước
                   </button>
                   <button
                     onClick={() => window.location.href = '/dashboard'}
-                    className="px-10 py-4 bg-surface-container-high text-on-surface-variant rounded-2xl font-black text-sm hover:bg-surface-container-highest transition-all active:scale-95"
+                    className="min-h-[44px] w-full sm:w-auto px-6 py-2.5 bg-surface-container-high text-on-surface-variant rounded-lg font-semibold text-sm hover:bg-surface-container-highest transition-colors cursor-pointer"
                   >
                     Về Dashboard
                   </button>
                 </div>
               </div>
-              <div className="mt-12 pt-8 border-t border-outline-variant/5">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-on-surface-variant opacity-30">
-                  Mini Scrum Safety &amp; Permissions Engine
+              <div className="mt-8 pt-6 border-t border-outline-variant/15">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/60">
+                  Mini Scrum Permissions
                 </p>
               </div>
             </div>
@@ -212,15 +215,15 @@ export default function Reports() {
         ) : activeTab === 'mood' ? (
           /* ── TAB: MOOD TUẦN ── */
           <div className="space-y-6 px-4 md:px-0">
-            <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-[2rem] border border-outline-variant/10 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/20 shadow-xs">
               <div>
-                <h3 className="text-sm font-black text-on-surface">Chọn Sprint cần xem Mood tuần</h3>
+                <h3 className="text-sm font-bold text-on-surface">Chọn Sprint cần xem Mood tuần</h3>
                 <p className="text-xs text-on-surface-variant/75">Theo dõi cảm xúc của team qua từng ngày trong tuần</p>
               </div>
               <select
                 value={selectedSprintId}
                 onChange={e => setSelectedSprintId(e.target.value)}
-                className="p-3 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl font-bold text-sm focus:ring-2 focus:ring-primary/20 outline-none"
+                className="min-h-[44px] px-3 py-2 bg-surface-container-low border border-outline-variant/25 rounded-lg font-semibold text-sm focus:ring-2 focus:ring-primary/20 outline-none"
               >
                 {sprints.length > 0 ? (
                   sprints.map(s => (
@@ -245,15 +248,15 @@ export default function Reports() {
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 px-4 md:px-0">
             {/* Sprint selector */}
             <div className="lg:col-span-1">
-              <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/10 shadow-sm">
-                <label className="block text-xs font-black text-primary uppercase tracking-widest mb-4">
+              <div className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/20 shadow-xs">
+                <label className="block text-xs font-bold text-primary uppercase tracking-wider mb-3">
                   Chọn Sprint
                 </label>
                 <select
                   id="summary-sprint-select"
                   value={selectedSprintId}
                   onChange={e => setSelectedSprintId(e.target.value)}
-                  className="w-full p-4 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl font-bold text-sm focus:ring-2 focus:ring-primary/20 outline-none appearance-none"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 bg-surface-container-low border border-outline-variant/25 rounded-lg font-semibold text-sm focus:ring-2 focus:ring-primary/20 outline-none appearance-none"
                 >
                   {sprints.length > 0 ? (
                     sprints.map(s => (
@@ -267,7 +270,7 @@ export default function Reports() {
                   id="btn-go-to-summary"
                   disabled={!selectedSprintId}
                   onClick={() => navigate(`/projects/${projectId}/sprints/${selectedSprintId}/summary`)}
-                  className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary text-on-primary rounded-2xl font-bold text-sm hover:shadow-lg hover:shadow-primary/25 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="mt-4 w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-on-primary rounded-lg font-semibold text-sm hover:bg-primary/95 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-base leading-none">open_in_new</span>
                   Xem tổng kết Sprint
@@ -277,12 +280,12 @@ export default function Reports() {
 
             {/* Preview panel */}
             <div className="lg:col-span-3">
-              <div className="bg-white p-8 md:p-12 rounded-[3.5rem] border border-outline-variant/10 shadow-xl shadow-primary/5 min-h-[400px] flex flex-col items-center justify-center gap-6 text-center">
-                <div className="w-24 h-24 rounded-[2rem] bg-primary/5 flex items-center justify-center">
-                  <span className="material-symbols-outlined text-5xl text-primary">emoji_events</span>
+              <div className="bg-surface-container-lowest p-6 md:p-10 rounded-xl border border-outline-variant/20 shadow-xs min-h-[360px] flex flex-col items-center justify-center gap-5 text-center">
+                <div className="w-16 h-16 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-3xl text-primary">emoji_events</span>
                 </div>
                 <div>
-                  <h3 className="text-xl font-black text-on-surface font-['Manrope'] mb-2">
+                  <h3 className="text-lg font-bold text-on-surface font-['Manrope'] mb-1.5">
                     Tổng kết &amp; Đánh giá Đóng Góp
                   </h3>
                   <p className="text-on-surface-variant text-sm max-w-sm mx-auto">
@@ -293,7 +296,7 @@ export default function Reports() {
                 {selectedSprintId && (
                   <button
                     onClick={() => navigate(`/projects/${projectId}/sprints/${selectedSprintId}/summary`)}
-                    className="flex items-center gap-2 px-6 py-3 bg-primary text-on-primary rounded-2xl font-black text-sm hover:shadow-lg hover:shadow-primary/25 transition-all active:scale-95"
+                    className="min-h-[44px] flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary rounded-lg font-semibold text-sm hover:bg-primary/95 transition-colors cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-lg leading-none">auto_awesome</span>
                     Đi tới trang Tổng kết
@@ -322,12 +325,12 @@ export default function Reports() {
             {/* Controls */}
             <div className="lg:col-span-1 space-y-6">
               {activeTab === 'burndown' && (
-                <div className="bg-white p-6 rounded-[2rem] border border-outline-variant/10 shadow-sm animate-in slide-in-from-left-4">
-                  <label className="block text-xs font-black text-primary uppercase tracking-widest mb-4">Chọn Sprint</label>
+                <div className="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/20 shadow-xs">
+                  <label className="block text-xs font-bold text-primary uppercase tracking-wider mb-3">Chọn Sprint</label>
                   <select
                     value={selectedSprintId}
                     onChange={(e) => setSelectedSprintId(e.target.value)}
-                    className="w-full p-4 bg-surface-container-lowest border border-outline-variant/20 rounded-2xl font-bold text-sm focus:ring-2 focus:ring-primary/20 outline-none appearance-none"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 bg-surface-container-low border border-outline-variant/25 rounded-lg font-semibold text-sm focus:ring-2 focus:ring-primary/20 outline-none appearance-none"
                   >
                     {sprints.length > 0 ? (
                       sprints.map(s => (
@@ -340,16 +343,16 @@ export default function Reports() {
                 </div>
               )}
 
-              <div className="bg-primary/5 p-6 rounded-[2rem] border border-primary/10">
-                <h3 className="font-black text-primary mb-4">Xuất báo cáo Sprint</h3>
-                <p className="text-xs text-on-surface-variant mb-6 leading-relaxed opacity-80">
+              <div className="bg-primary/5 p-5 rounded-xl border border-primary/15">
+                <h3 className="font-bold text-primary mb-2">Xuất báo cáo Sprint</h3>
+                <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
                   Tải xuống báo cáo chi tiết bao gồm danh sách User Stories, điểm số và trạng thái hoàn thành.
                 </p>
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <button
                     onClick={() => downloadReport('pdf')}
                     disabled={!selectedSprintId}
-                    className="w-full flex items-center justify-between px-6 py-3.5 bg-white text-on-surface-variant rounded-2xl font-bold text-sm hover:shadow-lg transition-all border border-outline-variant/10 group disabled:opacity-50"
+                    className="w-full min-h-[44px] flex items-center justify-between px-4 py-2.5 bg-surface-container-lowest text-on-surface rounded-lg font-semibold text-sm hover:border-primary/30 transition-colors border border-outline-variant/20 group disabled:opacity-50 cursor-pointer"
                   >
                     <span className="flex items-center gap-3">
                       <span className="material-symbols-outlined text-red-500">picture_as_pdf</span>
@@ -360,7 +363,7 @@ export default function Reports() {
                   <button
                     onClick={() => downloadReport('excel')}
                     disabled={!selectedSprintId}
-                    className="w-full flex items-center justify-between px-6 py-3.5 bg-white text-on-surface-variant rounded-2xl font-bold text-sm hover:shadow-lg transition-all border border-outline-variant/10 group disabled:opacity-50"
+                    className="w-full min-h-[44px] flex items-center justify-between px-4 py-2.5 bg-surface-container-lowest text-on-surface rounded-lg font-semibold text-sm hover:border-primary/30 transition-colors border border-outline-variant/20 group disabled:opacity-50 cursor-pointer"
                   >
                     <span className="flex items-center gap-3">
                       <span className="material-symbols-outlined text-green-600">table_chart</span>
@@ -374,8 +377,7 @@ export default function Reports() {
 
             {/* Chart Display */}
             <div className="lg:col-span-3">
-              <div className="bg-white p-8 md:p-12 rounded-[3.5rem] border border-outline-variant/10 shadow-xl shadow-primary/5 min-h-[560px] flex flex-col relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
+              <div className="bg-surface-container-lowest p-6 md:p-8 rounded-xl border border-outline-variant/20 shadow-xs min-h-[500px] flex flex-col relative overflow-hidden">
 
                 <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
                   <div>

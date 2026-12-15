@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { getAvatarUrl, createPokerRoom } from '../services/api';
 import PokerInviteModal from './PokerInviteModal';
+import StatusSelect from './ui/StatusSelect';
 
 const priorityConfig = {
-  HIGH: "bg-error text-on-error",
-  MEDIUM: "bg-tertiary text-on-tertiary",
-  LOW: "bg-secondary text-on-secondary",
+  HIGH: "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/20",
+  MEDIUM: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20",
+  LOW: "bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20",
 };
 
 const bgConfig = {
@@ -24,6 +25,7 @@ export default function UserStoryCard({
   description,
   storyPoints,
   assignee,
+  status,
   tags = [],
   variant = "sprint", // "sprint" or "backlog"
   onAssign,
@@ -31,6 +33,7 @@ export default function UserStoryCard({
   onEdit,
   onDelete,
   onMove,
+  onStatusChange,
   userRole,
   moveIcon = "arrow_upward",
   moveTitle = "Đưa vào Sprint",
@@ -116,17 +119,17 @@ export default function UserStoryCard({
               />
             )}
 
-            {/* ID - Ẩn trên mobile rất nhỏ hoặc rút gọn - Dùng làm DRAG HANDLE */}
+            {/* ID - Dùng làm DRAG HANDLE */}
             <span 
               {...dragProps}
-              className="text-[10px] md:text-[11px] font-mono font-bold bg-surface-container-high px-1.5 md:px-2 py-0.5 rounded text-on-surface-variant uppercase shrink-0 tracking-widest cursor-grab active:cursor-grabbing hover:bg-primary/20 hover:text-primary transition-colors touch-none"
+              className="text-[11px] font-mono font-medium bg-surface-container-low border border-outline-variant/50 px-1.5 py-0.5 rounded text-on-surface-variant shrink-0 cursor-grab active:cursor-grabbing hover:border-primary/40 hover:text-primary transition-colors touch-none"
             >
               {id?.slice(-5) || "NEW"}
             </span>
 
-            {/* Priority Badge - Hiển thị tốt trên cả mobile/desktop */}
-            <span className={`text-[9px] md:text-[10px] font-bold px-2 py-0.5 rounded text-center w-14 md:w-16 shrink-0 uppercase tracking-widest ${priorityConfig[priority] || priorityConfig.MEDIUM}`}>
-              {priority}
+            {/* Priority Badge */}
+            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md border shrink-0 ${priorityConfig[priority] || priorityConfig.MEDIUM}`}>
+              {priority === 'HIGH' ? 'High' : priority === 'LOW' ? 'Low' : 'Medium'}
             </span>
 
             {/* Title */}
@@ -170,7 +173,7 @@ export default function UserStoryCard({
                   handlePokerClick();
                 }}
                 disabled={isCreatingPoker}
-                className="flex items-center gap-1 bg-gradient-to-r from-purple-500/10 to-indigo-500/10 hover:from-purple-600 hover:to-indigo-600 text-purple-700 hover:text-white px-2 py-0.5 rounded-lg border border-purple-500/30 transition-all cursor-pointer font-bold text-[10px] md:text-xs shadow-xs"
+                className="flex items-center gap-1 bg-surface-container-low hover:bg-primary text-primary hover:text-on-primary px-2 py-0.5 rounded-md border border-outline-variant/60 transition-colors cursor-pointer font-medium text-[11px]"
                 title="Mở phòng Planning Poker cho Story này (Scrum Master)"
               >
                 <span className="material-symbols-outlined text-[14px]">style</span>
@@ -269,12 +272,12 @@ export default function UserStoryCard({
                       const val = e.target.value === 'unassigned' ? null : e.target.value;
                       onAssignId?.(id, val);
                     }}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
+                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10 bg-surface-container-lowest dark:bg-[#1e2532] text-on-surface"
                     title="Đổi người phụ trách"
                   >
-                    <option value="unassigned">Chưa gán</option>
+                    <option value="unassigned" className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">Chưa gán</option>
                     {members.map(m => (
-                      <option key={m.user.id} value={m.user.id}>
+                      <option key={m.user.id} value={m.user.id} className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">
                         {m.user.fullName || m.user.email}
                       </option>
                     ))}
@@ -328,90 +331,97 @@ export default function UserStoryCard({
   // Chế độ thẻ (Cards dành cho Sprint Board)
   return (
     <div
-      className="p-4 rounded-xl flex flex-col gap-3 group transition-all border border-transparent cursor-grab active:cursor-grabbing bg-surface-container-lowest hover:shadow-lg hover:border-outline-variant/20"
+      className="p-3.5 rounded-lg flex flex-col gap-2.5 group transition-colors border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs cursor-grab active:cursor-grabbing bg-surface-container-lowest dark:bg-[#161b24] hover:border-primary/40"
     >
-      {/* Header: ID + Title + Move Button */}
-      <div className="flex items-start gap-3">
-        {onToggleSelect && (
-          <input 
-            type="checkbox"
-            checked={isSelected}
-            onChange={(e) => {
-              e.stopPropagation();
-              onToggleSelect(id);
-            }}
-            className="mt-1 w-4 h-4 cursor-pointer accent-primary shrink-0"
-          />
-        )}
+      {/* Row 1: Drag + ID + Priority on left, quick edit/delete on right */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {onToggleSelect && (
+            <input 
+              type="checkbox"
+              checked={isSelected}
+              onChange={(e) => {
+                e.stopPropagation();
+                onToggleSelect(id);
+              }}
+              className="w-4 h-4 cursor-pointer accent-primary shrink-0"
+            />
+          )}
 
-        {isManagement && onMove && (
-          <button 
-            onClick={(e) => { e.stopPropagation(); onMove(id); }}
-            className="p-2 hover:bg-primary/10 rounded-lg text-primary transition-all opacity-0 group-hover:opacity-100 mt-0.5"
-            title={moveTitle}
+          <span 
+            {...dragProps}
+            className="material-symbols-outlined text-on-surface-variant/60 hover:text-primary transition-colors text-[18px] cursor-grab active:cursor-grabbing touch-none shrink-0"
+            title="Kéo để di chuyển"
           >
-            <span className="material-symbols-outlined text-lg font-black">{moveIcon}</span>
-          </button>
-        )}
+            drag_indicator
+          </span>
 
-        <span 
-          {...dragProps}
-          className="material-symbols-outlined text-outline-variant hover:text-primary transition-colors mt-0.5 cursor-grab active:cursor-grabbing touch-none"
-        >
-          drag_indicator
-        </span>
+          <span className="text-[11px] font-medium text-on-surface-variant font-mono bg-surface-container-low dark:bg-[#1e2532] border border-outline-variant/50 dark:border-[#2d3748] px-1.5 py-0.5 rounded uppercase shrink-0" title={id}>
+            {id?.slice(-6) || "NEW"}
+          </span>
 
-        <span className="text-[10px] font-black text-on-surface-variant font-mono w-16 truncate bg-surface-container px-2 py-0.5 rounded uppercase tracking-tighter mt-0.5" title={id}>
-          {id?.slice(-6) || "NEW"}
-        </span>
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-md font-medium border shrink-0 ${priorityConfig[priority] || priorityConfig.MEDIUM}`}
+          >
+            {priority === 'HIGH' ? 'High' : priority === 'LOW' ? 'Low' : 'Medium'}
+          </span>
+        </div>
 
-        <p className="flex-1 font-bold text-on-surface text-sm leading-tight mt-0.5">
-          {title}
-        </p>
-
-        <div className="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all">
+        <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
           {isManagement && (
             <>
               <button 
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags }); }}
-                className="p-1.5 hover:bg-surface-container-high rounded-lg text-on-surface-variant transition-all"
+                className="p-1.5 hover:bg-surface-container-low dark:hover:bg-[#1e2532] rounded-md text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                 title="Sửa Story"
               >
-                <span className="material-symbols-outlined text-sm">edit</span>
+                <span className="material-symbols-outlined text-[16px]">edit</span>
               </button>
               <button 
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onDelete?.(id); }}
-                className="p-1.5 hover:bg-error/10 rounded-lg text-error transition-all"
+                className="p-1.5 hover:bg-error/10 rounded-md text-error transition-colors cursor-pointer"
                 title="Xóa Story"
               >
-                <span className="material-symbols-outlined text-sm">delete</span>
+                <span className="material-symbols-outlined text-[16px]">delete</span>
               </button>
             </>
           )}
           {onAddTask && (
             <button 
+              type="button"
               onClick={(e) => { e.stopPropagation(); onAddTask(id, title); }}
-              className="p-1.5 bg-primary/10 hover:bg-primary rounded-lg text-primary hover:text-on-primary transition-all border border-primary/20"
+              className="p-1.5 hover:bg-primary/10 rounded-md text-primary transition-colors cursor-pointer"
               title="Tạo Task mới"
             >
-              <span className="material-symbols-outlined text-sm font-bold">add_task</span>
+              <span className="material-symbols-outlined text-[16px]">add_task</span>
             </button>
           )}
         </div>
       </div>
 
-      {description && (
-        <p className="text-xs text-on-surface-variant/70 leading-relaxed line-clamp-2 pl-1 border-l-2 border-outline-variant/20">
-          {description}
+      {/* Row 2: Title & Description */}
+      <div
+        className="cursor-pointer space-y-1"
+        onClick={() => onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments })}
+      >
+        <p className="font-semibold text-on-surface text-sm leading-snug break-words hover:text-primary transition-colors">
+          {title}
         </p>
-      )}
+        {description && (
+          <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-2">
+            {description}
+          </p>
+        )}
+      </div>
 
       {tagList.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {tagList.map((tag, index) => (
             <span
               key={index}
-              className="inline-block px-2.5 py-0.5 text-[10px] font-medium bg-surface-container-high text-on-surface-variant rounded-md border border-outline-variant/40"
+              className="inline-block px-2 py-0.5 text-[11px] font-medium bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant rounded-md border border-outline-variant/50 dark:border-[#2d3748]"
             >
               #{tag}
             </span>
@@ -419,80 +429,80 @@ export default function UserStoryCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between mt-2 gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <div
-            className={`text-[10px] px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider border ${priorityConfig[priority] || priorityConfig.MEDIUM}`}
-          >
-            {priority}
-          </div>
-
-          <div
-            className={`px-2 py-0.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
-              storyPoints && storyPoints > 0
-                ? "bg-primary/10 text-primary border border-primary/30"
-                : "bg-surface-container text-on-surface-variant"
-            }`}
-            title="Story Points"
-          >
-            <span className="material-symbols-outlined text-xs">star</span>
-            {storyPoints || 0}
-          </div>
-
-          {/* US-045: Comments */}
-          <div 
-            className="flex items-center gap-1 text-primary bg-primary/5 px-2 py-0.5 rounded-lg border border-primary/20 hover:bg-primary/10 transition-colors cursor-pointer"
+      {/* Row 3: Subtle meta links (Comments, Media, History, Poker) */}
+      <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer"
             title={`${comments.length} bình luận`}
             onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments, defaultTab: 'comments' }); }}
           >
-            <span className="material-symbols-outlined text-xs">forum</span>
-            <span className="text-xs font-bold">{comments.length}</span>
-          </div>
+            <span className="material-symbols-outlined text-[15px]">forum</span>
+            <span className="tabular-nums">{comments.length}</span>
+          </button>
 
-          {/* Media / Tệp đính kèm */}
-          <div
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border transition-colors cursor-pointer ${
-              attachmentCount > 0
-                ? "text-amber-700 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20"
-                : "text-on-surface-variant/65 bg-surface-container border-outline-variant/25 hover:bg-surface-container-high"
+          <button
+            type="button"
+            className={`inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              attachmentCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'hover:text-primary'
             }`}
             title={attachmentCount > 0 ? `${attachmentCount} tệp media đính kèm` : "Chưa có tệp media đính kèm"}
             onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, attachments }); }}
           >
-            <span className="material-symbols-outlined text-xs">
+            <span className="material-symbols-outlined text-[15px]">
               {attachmentCount > 0 ? "perm_media" : "attach_file"}
             </span>
-            <span className="text-xs font-bold">{attachmentCount}</span>
-          </div>
-
-          {/* Nút Planning Poker trực tiếp */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handlePokerClick();
-            }}
-            disabled={isCreatingPoker}
-            className="flex items-center gap-1 bg-gradient-to-r from-purple-500/10 to-indigo-500/10 hover:from-purple-600 hover:to-indigo-600 text-purple-700 hover:text-white px-2 py-0.5 rounded-lg border border-purple-500/30 transition-all cursor-pointer font-bold text-xs shadow-xs"
-            title="Mở phòng Planning Poker cho Story này (Scrum Master)"
-          >
-            <span className="material-symbols-outlined text-xs">style</span>
-            <span>{isCreatingPoker ? "..." : "Poker"}</span>
+            <span className="tabular-nums">{attachmentCount}</span>
           </button>
 
-          {/* Lịch sử hoạt động (Activity Log) - Thu gọn thành icon để không làm vỡ layout Card */}
-          <div 
-            className="flex items-center justify-center w-6 h-6 rounded-lg text-on-surface-variant/70 hover:text-primary bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 hover:border-primary/40 transition-colors cursor-pointer"
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 hover:text-primary transition-colors cursor-pointer"
             title="Xem Lịch sử hoạt động & thay đổi của Story"
             onClick={(e) => { e.stopPropagation(); onEdit?.({ id, title, description, priority, storyPoints, assignee, tags, comments, defaultTab: 'activity' }); }}
           >
-            <span className="material-symbols-outlined text-xs">manage_history</span>
-          </div>
+            <span className="material-symbols-outlined text-[15px]">manage_history</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePokerClick();
+          }}
+          disabled={isCreatingPoker}
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:bg-primary/10 px-2 py-0.5 rounded-md border border-outline-variant/50 dark:border-[#2d3748] transition-colors cursor-pointer"
+          title="Mở phòng Planning Poker cho Story này (Scrum Master)"
+        >
+          <span className="material-symbols-outlined text-[13px]">style</span>
+          <span>{isCreatingPoker ? "..." : "Poker"}</span>
+        </button>
+      </div>
+
+      {/* Row 4: Clean Footer - StatusSelect + Story Points left, Assignee right (always 1 line) */}
+      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-outline-variant/40 dark:border-[#2d3748]">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {onStatusChange && status && (
+            <StatusSelect
+              value={status}
+              onChange={(nextStatus) => onStatusChange(id, nextStatus)}
+            />
+          )}
+
+          <span
+            className="px-2 py-1 rounded-md text-[11px] font-medium bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant border border-outline-variant/50 dark:border-[#2d3748] tabular-nums whitespace-nowrap"
+            title="Story Points"
+          >
+            {storyPoints || 0} pts
+          </span>
         </div>
 
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
           {assignee?.fullName ? (
             <div 
-              className="w-7 h-7 rounded-full overflow-hidden bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-sm"
+              className="w-7 h-7 rounded-full overflow-hidden bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs"
               title={assignee.fullName}
             >
               {assignee.avatar ? (
@@ -507,14 +517,14 @@ export default function UserStoryCard({
             </div>
           ) : isManagement ? (
             <div 
-              className="w-7 h-7 rounded-full bg-surface-container flex items-center justify-center cursor-pointer hover:bg-primary/20 hover:text-primary transition-colors text-outline border border-dashed border-outline-variant/30"
+              className="w-7 h-7 rounded-full bg-surface-container-low dark:bg-[#1e2532] flex items-center justify-center cursor-pointer hover:bg-primary/15 hover:text-primary transition-colors text-on-surface-variant border border-dashed border-outline-variant/60 dark:border-[#2d3748]"
               title="Gán thành viên"
             >
-              <span className="material-symbols-outlined text-xs">person_add</span>
+              <span className="material-symbols-outlined text-[14px]">person_add</span>
             </div>
           ) : (
-            <div className="w-7 h-7 rounded-full bg-surface-container flex items-center justify-center text-outline opacity-50 border border-outline-variant/10">
-              <span className="material-symbols-outlined text-xs">person</span>
+            <div className="w-7 h-7 rounded-full bg-surface-container-low dark:bg-[#1e2532] flex items-center justify-center text-on-surface-variant/60 border border-outline-variant/40 dark:border-[#2d3748]">
+              <span className="material-symbols-outlined text-[14px]">person</span>
             </div>
           )}
 
@@ -525,12 +535,12 @@ export default function UserStoryCard({
                 const val = e.target.value === 'unassigned' ? null : e.target.value;
                 onAssignId?.(id, val);
               }}
-              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10 bg-surface-container-lowest dark:bg-[#1e2532] text-on-surface"
               title="Đổi người phụ trách"
             >
-              <option value="unassigned">Chưa gán</option>
+              <option value="unassigned" className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">Chưa gán</option>
               {members.map(m => (
-                <option key={m.user.id} value={m.user.id}>
+                <option key={m.user.id} value={m.user.id} className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">
                   {m.user.fullName || m.user.email}
                 </option>
               ))}

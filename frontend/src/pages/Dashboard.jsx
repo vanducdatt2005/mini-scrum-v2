@@ -4,11 +4,9 @@ import MainLayout from "../components/MainLayout";
 import SprintProgress from "../components/SprintProgress";
 import MyTasks from "../components/MyTasks";
 import ActivityFeed from "../components/ActivityFeed";
-import RecentActivity from "../components/RecentActivity";
-import SprintStats from "../components/SprintStats";
 import DailyStreakCard from "../components/DailyStreakCard";
-import FAB from "../components/FAB";
 import JoinProjectModal from "../components/JoinProjectModal";
+import { BrandLogo, Button } from "../components/ui";
 import api, { getDashboardStats, getSprintsByProject } from "../services/api";
 import { getMyDailyStreak } from "../services/standupService";
 
@@ -16,12 +14,12 @@ const getTimeRemaining = (endDate) => {
   if (!endDate) return "N/A";
   const end = new Date(endDate);
   const now = new Date();
-  if (end < now) return "0 Days";
+  if (end < now) return "Đã kết thúc";
   const diff = end - now;
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  if (days === 0) return `${hours}h`;
-  return `${days} Days ${hours}h`;
+  if (days === 0) return `${hours} giờ`;
+  return `${days} ngày ${hours}h`;
 };
 
 export default function Dashboard() {
@@ -36,19 +34,22 @@ export default function Dashboard() {
 
   const fetchProjects = (targetProjectId) => {
     setIsLoading(true);
-    api.get("/project").then((res) => {
-      setProjects(res.data);
-      if (res.data && res.data.length > 0) {
-        if (targetProjectId) {
-          setProjectId(targetProjectId);
-        } else if (!projectId || !res.data.some(p => p.id === projectId)) {
-          setProjectId(res.data[0].id);
+    api
+      .get("/project")
+      .then((res) => {
+        setProjects(res.data);
+        if (res.data && res.data.length > 0) {
+          if (targetProjectId) {
+            setProjectId(targetProjectId);
+          } else if (!projectId || !res.data.some((p) => p.id === projectId)) {
+            setProjectId(res.data[0].id);
+          }
+        } else {
+          setProjectId(null);
         }
-      } else {
-        setProjectId(null);
-      }
-      setIsLoading(false);
-    }).catch(() => navigate("/login"));
+        setIsLoading(false);
+      })
+      .catch(() => navigate("/login"));
   };
 
   useEffect(() => {
@@ -59,24 +60,31 @@ export default function Dashboard() {
     if (projectId) {
       setStats(null);
       setActiveSprint(null);
-      
+
       Promise.all([
         getDashboardStats(projectId).catch(() => ({ data: null })),
-        getSprintsByProject(projectId).catch(() => ({ data: [] }))
+        getSprintsByProject(projectId).catch(() => ({ data: [] })),
       ]).then(([statsRes, sprintsRes]) => {
         if (statsRes && statsRes.data) {
           setStats(statsRes.data);
         } else {
-          setStats({ progressPercentage: 0, completedStories: 0, inProgressStories: 0, todoStories: 0, completedPoints: 0, totalPoints: 0 });
+          setStats({
+            progressPercentage: 0,
+            completedStories: 0,
+            inProgressStories: 0,
+            todoStories: 0,
+            completedPoints: 0,
+            totalPoints: 0,
+          });
         }
-        
+
         if (sprintsRes && sprintsRes.data) {
-          const active = sprintsRes.data.find(s => s.status === 'ACTIVE');
+          const active = sprintsRes.data.find((s) => s.status === "ACTIVE");
           const targetSprint = active || sprintsRes.data[0] || null;
           setActiveSprint(targetSprint);
           if (targetSprint?.id) {
             getMyDailyStreak(targetSprint.id)
-              .then(streakData => setDailyStreak(streakData))
+              .then((streakData) => setDailyStreak(streakData))
               .catch(() => setDailyStreak(null));
           } else {
             setDailyStreak(null);
@@ -86,50 +94,38 @@ export default function Dashboard() {
     }
   }, [projectId]);
 
-  if (isLoading) return (
-    <div className="min-h-screen flex items-center justify-center bg-surface">
-      <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface">
+        <div className="w-10 h-10 border-3 border-primary/20 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
 
-  const activeProject = projects.find(p => p.id === projectId);
+  const activeProject = projects.find((p) => p.id === projectId);
 
-  // Nếu không có dự án nào (ACCEPTED)
+  // Empty State khi chưa tham gia dự án nào
   if (projects.length === 0) {
     return (
       <MainLayout activePage="Dashboard">
-        <div className="max-w-2xl mx-auto px-4 py-16 md:py-32 flex flex-col items-center text-center">
-          <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mb-6">
-            <span className="material-symbols-outlined text-3xl">rocket_launch</span>
-          </div>
-          <h2 className="text-2xl md:text-3xl font-bold text-on-surface mb-3">
+        <div className="max-w-xl mx-auto px-4 py-20 md:py-28 flex flex-col items-center text-center">
+          <BrandLogo variant="icon" size="lg" className="mb-5" />
+          <h2 className="text-2xl font-bold text-on-surface tracking-tight mb-2">
             Chào mừng đến với Mini Scrum
           </h2>
-          <p className="text-on-surface-variant text-sm mb-8 max-w-md">
-            Bạn chưa tham gia dự án nào. Hãy tạo dự án mới hoặc nhập mã mời để tham gia ngay!
+          <p className="text-on-surface-variant text-sm mb-8 max-w-md leading-relaxed">
+            Bạn chưa tham gia dự án nào. Hãy tạo dự án mới hoặc nhập mã mời từ Scrum Master để bắt đầu.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <button 
-              onClick={() => setShowJoinModal(true)}
-              className="px-6 py-2.5 bg-primary text-on-primary rounded-xl font-bold text-sm hover:opacity-90 shadow-md shadow-primary/20 transition-all flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[20px]">key</span>
+            <Button onClick={() => setShowJoinModal(true)} icon="key">
               Tham gia bằng mã mời
-            </button>
-            <button 
-              onClick={() => navigate("/create-project")}
-              className="px-6 py-2.5 bg-surface-container text-on-surface hover:bg-surface-container-high rounded-xl font-bold text-sm transition-colors flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[20px]">add</span>
+            </Button>
+            <Button variant="secondary" onClick={() => navigate("/create-project")} icon="add">
               Tạo dự án mới
-            </button>
-            <button 
-              onClick={() => navigate("/dashboard?showNotifications=true")}
-              className="px-6 py-2.5 bg-surface-container/60 text-on-surface-variant rounded-xl font-semibold text-sm hover:bg-surface-container transition-colors flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[20px]">notifications</span>
+            </Button>
+            <Button variant="ghost" onClick={() => navigate("/dashboard?showNotifications=true")} icon="notifications">
               Xem lời mời
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -144,95 +140,231 @@ export default function Dashboard() {
     );
   }
 
+  const totalStories =
+    (stats?.completedStories || 0) +
+    (stats?.inProgressStories || 0) +
+    (stats?.todoStories || 0);
+  const progressPct = stats?.progressPercentage || 0;
+  const completedPoints = stats?.completedPoints || 0;
+  const totalPoints = stats?.totalPoints || 0;
+  const timeRemainingText =
+    activeSprint && activeSprint.status === "ACTIVE"
+      ? getTimeRemaining(activeSprint.endDate)
+      : "Chưa kích hoạt";
+
   return (
     <MainLayout activePage="Dashboard" projectId={projectId}>
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-on-surface mb-1">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* ── TOP HEADER ── */}
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-outline-variant/60">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap text-xs text-on-surface-variant mb-1">
+              <span className="font-mono font-semibold px-2 py-0.5 rounded-md bg-surface-container-low border border-outline-variant/50 text-on-surface">
+                {activeProject?.key || "PROJECT"}
+              </span>
+              {activeSprint && (
+                <>
+                  <span>/</span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium border ${
+                      activeSprint.status === "ACTIVE"
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                        : "bg-surface-container-low text-on-surface-variant border-outline-variant/50"
+                    }`}
+                  >
+                    {activeSprint.status === "ACTIVE" && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    )}
+                    {activeSprint.name}
+                  </span>
+                </>
+              )}
+            </div>
+            <h1 className="text-xl md:text-2xl font-bold text-on-surface tracking-tight truncate font-['Manrope']">
               {activeProject?.name || "Dashboard"}
-            </h2>
-            <p className="text-on-surface-variant text-sm">
-              {activeProject?.key || "MGMT"} {activeSprint ? `• ${activeSprint.name}` : ""}
-            </p>
+            </h1>
           </div>
-          <div className="flex items-center gap-3">
-            <button
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-amber-500">wb_sunny</span>}
+              onClick={() => navigate(`/projects/${projectId}/standup`)}
+            >
+              Daily Stand-up
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-primary">view_kanban</span>}
+              onClick={() => navigate(`/projects/${projectId}/board`)}
+            >
+              Task Board
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<span className="material-symbols-outlined text-[16px] text-outline">key</span>}
               onClick={() => setShowJoinModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-surface-container-high hover:bg-primary/10 text-on-surface hover:text-primary rounded-xl font-bold transition-all text-sm border border-outline-variant/10 shadow-sm"
               title="Nhập mã mời để tham gia dự án khác"
             >
-              <span className="material-symbols-outlined text-[20px] text-primary">key</span>
-              <span>Tham gia bằng mã</span>
-            </button>
-            <button 
+              Nhập mã mời
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon="add"
               onClick={() => navigate("/create-project")}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl font-bold hover:opacity-90 shadow-sm transition-all text-sm"
             >
-              <span className="material-symbols-outlined text-[20px]">add</span>
-              <span>Dự án mới</span>
-            </button>
+              Dự án mới
+            </Button>
           </div>
-        </div>
+        </header>
 
-        {/* Project Selector (Simplified) */}
-        <div className="mb-8 flex gap-2 overflow-x-auto pb-2 hide-scrollbar">
-          {projects.map(p => (
-            <button
-              key={p.id}
-              onClick={() => setProjectId(p.id)}
-              className={`flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                projectId === p.id 
-                ? "bg-surface-container-highest text-on-surface" 
-                : "text-on-surface-variant hover:bg-surface-container"
-              }`}
-            >
-              {p.name}
-            </button>
-          ))}
-        </div>
+        {/* ── PROJECT SWITCHER STRIP ── */}
+        {projects.length > 1 && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
+            <span className="text-xs font-medium text-on-surface-variant mr-1 shrink-0">
+              Dự án:
+            </span>
+            {projects.map((p) => {
+              const isSelected = projectId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => setProjectId(p.id)}
+                  className={`flex-shrink-0 min-h-[34px] px-3 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    isSelected
+                      ? "bg-primary/10 text-primary border-primary/30 font-semibold"
+                      : "bg-surface-container-lowest text-on-surface-variant border-outline-variant/60 hover:bg-surface-container-low"
+                  }`}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {stats ? (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 flex flex-col gap-6">
-              <SprintProgress 
-                sprintName={activeSprint ? activeSprint.name : "Sprint"}
-                completed={stats.progressPercentage || 0} 
-                done={stats.completedStories || 0} 
-                left={(stats.todoStories || 0) + (stats.inProgressStories || 0)} 
-              />
-              <MyTasks projectId={projectId} />
+          <>
+            {/* ── KPI SUMMARY BAR (4 CLEAN CARDS LIKE MOCKUP) ── */}
+            <section className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+              {/* KPI 1: Progress */}
+              <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-on-surface-variant">
+                    Tiến độ Sprint
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] text-primary">donut_large</span>
+                </div>
+                <div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-2xl font-bold text-on-surface tabular-nums tracking-tight">
+                      {progressPct}%
+                    </span>
+                    <span className="text-xs text-on-surface-variant tabular-nums">
+                      {stats.completedStories || 0}/{totalStories} stories
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-surface-container-low rounded-full overflow-hidden mt-2.5">
+                    <div
+                      className="h-full bg-primary rounded-full transition-all duration-500"
+                      style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* KPI 2: Points */}
+              <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-on-surface-variant">
+                    Sprint Points
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] text-emerald-600">bolt</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-2xl font-bold text-on-surface tabular-nums tracking-tight">
+                    {completedPoints} <span className="text-sm font-medium text-on-surface-variant">/ {totalPoints} pts</span>
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant tabular-nums">
+                  {totalPoints > 0 ? Math.round((completedPoints / totalPoints) * 100) : 0}% hoàn thành
+                </p>
+              </div>
+
+              {/* KPI 3: Time Remaining */}
+              <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs flex flex-col justify-between gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-on-surface-variant">
+                    Thời gian còn lại
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] text-amber-500">schedule</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xl md:text-2xl font-bold text-on-surface tabular-nums tracking-tight truncate">
+                    {timeRemainingText}
+                  </span>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  {activeSprint?.status === "ACTIVE" ? "Đang diễn ra" : "Chưa kích hoạt Sprint"}
+                </p>
+              </div>
+
+              {/* KPI 4: Quick Reports Link */}
+              <button
+                type="button"
+                onClick={() => navigate(`/projects/${projectId}/reports`)}
+                className="text-left bg-surface-container-lowest hover:bg-surface-container-low/50 rounded-xl p-4 border border-outline-variant/60 dark:border-[#2d3748] hover:border-primary/40 shadow-2xs flex flex-col justify-between gap-2.5 transition-colors group cursor-pointer"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="text-xs font-medium text-on-surface-variant">
+                    Báo cáo &amp; Velocity
+                  </span>
+                  <span className="material-symbols-outlined text-[16px] text-primary group-hover:translate-x-0.5 transition-transform">
+                    arrow_forward
+                  </span>
+                </div>
+                <p className="text-lg font-bold text-on-surface tracking-tight">
+                  Burndown &amp; Mood
+                </p>
+                <p className="text-xs text-on-surface-variant">
+                  Xem hiệu suất Sprint →
+                </p>
+              </button>
+            </section>
+
+            {/* ── MAIN WORKSPACE GRID (8/4 SPLIT) ── */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Left 8 cols: My Tasks & Activity Feed */}
+              <div className="lg:col-span-8 flex flex-col gap-5">
+                <MyTasks projectId={projectId} />
+                <ActivityFeed projectId={projectId} />
+              </div>
+
+              {/* Right 4 cols: Daily Streak & Sprint Progress */}
+              <div className="lg:col-span-4 flex flex-col gap-5">
+                {dailyStreak && <DailyStreakCard streak={dailyStreak} />}
+                <SprintProgress
+                  sprintName={activeSprint ? activeSprint.name : "Sprint"}
+                  completed={progressPct}
+                  done={stats.completedStories || 0}
+                  left={(stats.todoStories || 0) + (stats.inProgressStories || 0)}
+                />
+              </div>
             </div>
-            <div className="flex flex-col gap-6">
-              {dailyStreak && <DailyStreakCard streak={dailyStreak} />}
-              <SprintStats
-                projectId={projectId}
-                timeRemaining={activeSprint && activeSprint.status === 'ACTIVE' ? getTimeRemaining(activeSprint.endDate) : "N/A"}
-                velocity={stats.completedPoints || 0}
-                capacity={stats.totalPoints || 0}
-              />
-              <ActivityFeed projectId={projectId} />
-            </div>
-          </div>
+          </>
         ) : (
-          <div className="py-20 flex flex-col items-center gap-4 text-on-surface-variant opacity-50">
-             <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
-             <span className="text-sm font-medium">Đang tải thống kê dự án...</span>
+          <div className="py-24 flex flex-col items-center gap-3 text-on-surface-variant">
+            <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+            <span className="text-xs font-medium">Đang tải thống kê dự án...</span>
           </div>
         )}
       </div>
 
-      {/* Floating Action Button */}
-      {projectId && (
-        <FAB 
-          onClick={() => navigate(`/projects/${projectId}/backlog`)} 
-          title="Quản lý Backlog & Task"
-          icon="inventory_2"
-        />
-      )}
-
-      {/* Join Project Modal (US-059) */}
+      {/* Join Project Modal */}
       <JoinProjectModal
         isOpen={showJoinModal}
         onClose={() => setShowJoinModal(false)}

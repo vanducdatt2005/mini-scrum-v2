@@ -8,6 +8,7 @@ import ActivityLog from './ActivityLog';
 import { useAuth } from '../context/AuthContext';
 import { getAvatarUrl } from '../services/api';
 import EditTaskModal from './EditTaskModal';
+import StatusSelect from './ui/StatusSelect';
 
 export function TaskCard({ 
   id, 
@@ -79,7 +80,7 @@ export function TaskCard({
       ref={setNodeRef}
       style={style}
       {...attributes}
-      className={`p-3 bg-surface-container-lowest rounded-xl border border-outline-variant/30 shadow-sm hover:shadow-md transition-all group touch-none
+      className={`p-3 bg-surface-container-lowest dark:bg-[#1e2532] rounded-lg border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs hover:border-primary/40 transition-colors group touch-none
         ${isDragging ? 'z-50 ring-2 ring-primary/30' : ''}`}
     >
       {/* Drag Handle */}
@@ -98,21 +99,21 @@ export function TaskCard({
         >
           {title}
         </h5>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             onClick={(e) => { e.stopPropagation(); setIsEditModalOpen(true); }}
-            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-primary/10 text-primary rounded transition-opacity"
+            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1.5 hover:bg-primary/10 text-primary rounded transition-opacity cursor-pointer"
             title="Chỉnh sửa task"
           >
-            <span className="material-symbols-outlined text-[14px]">edit</span>
+            <span className="material-symbols-outlined text-[15px]">edit</span>
           </button>
           {onDelete && (
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(cleanId); }}
-              className="opacity-0 group-hover:opacity-100 p-1 hover:bg-error/10 text-error rounded transition-opacity"
+              className="opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1.5 hover:bg-error/10 text-error rounded transition-opacity cursor-pointer"
               title="Xóa task"
             >
-              <span className="material-symbols-outlined text-[14px]">delete</span>
+              <span className="material-symbols-outlined text-[15px]">delete</span>
             </button>
           )}
         </div>
@@ -172,17 +173,18 @@ export function TaskCard({
         )}
       </div>
 
-      <div className="mt-2 flex justify-between items-center border-t border-outline-variant/10 pt-2">
+      <div className="mt-2 flex justify-between items-center border-t border-outline-variant/10 pt-2 gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="text-[9px] font-bold text-outline-variant uppercase tracking-wider">
-             {status}
-          </div>
+          <StatusSelect
+            value={status || 'TODO'}
+            onChange={(nextStatus) => onUpdate({ status: nextStatus, version: version ?? 1 })}
+          />
           {displayTotalHours > 0 && (
             <span
               data-testid="task-logged-hours-badge"
-              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 border border-emerald-500/20"
             >
-              Đã log: {displayTotalHours} giờ
+              Đã log: {displayTotalHours}h
             </span>
           )}
         </div>
@@ -222,12 +224,12 @@ export function TaskCard({
               value={assigneeId || 'unassigned'}
               onChange={handleAssigneeChange}
               onPointerDown={(e) => e.stopPropagation()}
-              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10 bg-surface-container-lowest dark:bg-[#1e2532] text-on-surface"
               title="Đổi người phụ trách"
             >
-              <option value="unassigned">Chưa gán</option>
+              <option value="unassigned" className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">Chưa gán</option>
               {members.map(m => (
-                <option key={m.user.id} value={m.user.id}>
+                <option key={m.user.id} value={m.user.id} className="bg-white dark:bg-[#1e2532] text-slate-900 dark:text-slate-100">
                   {m.user.fullName || m.user.email}
                 </option>
               ))}
@@ -237,7 +239,7 @@ export function TaskCard({
       </div>
 
       {/* ==================== COMMENTS & ACTIVITY LOG ==================== */}
-      <div className="mt-3 pt-3 border-t border-outline-variant/10">
+      <div className="mt-2.5 pt-2.5 border-t border-outline-variant/40 dark:border-[#2d3748]">
         <div className="flex items-center gap-1.5 w-full">
           <button
             type="button"
@@ -245,14 +247,14 @@ export function TaskCard({
               e.stopPropagation();
               setActiveTab(activeTab === 'comments' ? null : 'comments');
             }}
-            className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] font-semibold transition-all rounded-xl border ${
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] font-medium transition-colors rounded-lg border whitespace-nowrap cursor-pointer ${
               activeTab === 'comments'
-                ? 'bg-primary/10 text-primary border-primary/20 shadow-sm font-bold'
-                : 'text-on-surface-variant hover:text-primary hover:bg-surface-container border-transparent'
+                ? 'bg-primary/10 text-primary border-primary/25 font-semibold'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low dark:hover:bg-[#252e3f] border-transparent'
             }`}
           >
-            <span className="material-symbols-outlined text-sm">chat</span>
-            <span>{activeTab === 'comments' ? 'Ẩn' : 'Bình luận'}</span>
+            <span className="material-symbols-outlined text-[14px] shrink-0">chat</span>
+            <span className="truncate">{activeTab === 'comments' ? 'Ẩn' : 'Bình luận'}</span>
           </button>
 
           <button
@@ -261,14 +263,14 @@ export function TaskCard({
               e.stopPropagation();
               setActiveTab(activeTab === 'activity' ? null : 'activity');
             }}
-            className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] font-semibold transition-all rounded-xl border ${
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1 py-1.5 px-2 text-[11px] font-medium transition-colors rounded-lg border whitespace-nowrap cursor-pointer ${
               activeTab === 'activity'
-                ? 'bg-primary/10 text-primary border-primary/20 shadow-sm font-bold'
-                : 'text-on-surface-variant hover:text-primary hover:bg-surface-container border-transparent'
+                ? 'bg-primary/10 text-primary border-primary/25 font-semibold'
+                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low dark:hover:bg-[#252e3f] border-transparent'
             }`}
           >
-            <span className="material-symbols-outlined text-sm">manage_history</span>
-            <span>{activeTab === 'activity' ? 'Ẩn' : 'Lịch sử'}</span>
+            <span className="material-symbols-outlined text-[14px] shrink-0">manage_history</span>
+            <span className="truncate">{activeTab === 'activity' ? 'Ẩn' : 'Lịch sử'}</span>
           </button>
         </div>
 

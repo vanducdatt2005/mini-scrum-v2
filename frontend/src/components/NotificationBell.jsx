@@ -74,14 +74,14 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
       <button 
         id="notification-bell-btn"
         onClick={() => setShowNotifications(!showNotifications)}
-        className="p-2 text-[#44474e] dark:text-slate-300 hover:bg-[#f1f3f8] dark:hover:bg-slate-800 rounded-full transition-colors relative"
+        className="w-10 h-10 flex items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-lg transition-colors relative cursor-pointer"
         title="Thông báo"
       >
-        <span className="material-symbols-outlined text-2xl">notifications</span>
+        <span className="material-symbols-outlined text-[22px]">notifications</span>
         {totalUnread > 0 && (
           <span 
             id="notification-badge"
-            className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-md animate-bounce"
+            className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 bg-error text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums"
           >
             {totalUnread > 99 ? '99+' : totalUnread}
           </span>
@@ -94,7 +94,7 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
           <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
           <div 
             id="notification-dropdown"
-            className="absolute right-0 mt-3 w-88 sm:w-96 bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden z-50 animate-in fade-in slide-in-from-top-3 duration-200"
+            className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-24px)] sm:w-96 bg-surface-container-lowest rounded-xl shadow-lg border border-outline-variant/25 overflow-hidden z-50"
           >
             {/* Dropdown Header */}
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">

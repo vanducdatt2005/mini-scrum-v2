@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createSprint } from "../services/api";
+import { toast } from "react-hot-toast";
 
 export default function CreateSprintModal({ isOpen, onClose, projectId, onCreated }) {
   const [formData, setFormData] = useState({
@@ -21,15 +22,15 @@ export default function CreateSprintModal({ isOpen, onClose, projectId, onCreate
       onClose();
     } catch (err) {
       console.error("Error creating sprint:", err);
-      alert("Khởi tạo Sprint thất bại. Vui lòng kiểm tra lại dữ liệu.");
+      toast.error(err.response?.data?.error || "Khởi tạo Sprint thất bại. Vui lòng kiểm tra lại dữ liệu.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-      <div className="bg-surface rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-outline-variant/20 animate-in fade-in zoom-in duration-300">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+      <div className="bg-surface-container-lowest rounded-xl w-full max-w-md shadow-lg overflow-hidden border border-outline-variant/25">
         <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
           <h2 className="text-xl font-bold text-on-surface font-['Manrope']">Create New Sprint</h2>
           <button onClick={onClose} className="p-2 hover:bg-surface-container rounded-full transition-colors">

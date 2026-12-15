@@ -5,10 +5,12 @@ import MainLayout from '../components/MainLayout';
 import DailyStreakCard from '../components/DailyStreakCard';
 import api, { getUserProfile, updateUserProfile, changePassword, getAvatarUrl } from '../services/api';
 import { getMyDailyStreak } from '../services/standupService';
+import { useDialog } from '../context/DialogContext';
 import { toast } from 'react-hot-toast';
 
 export default function Settings() {
   const navigate = useNavigate();
+  const { confirm } = useDialog();
   const { user, login, updateUser } = useAuth() || {};
   
   // Profile state
@@ -239,8 +241,8 @@ export default function Settings() {
     }
   };
 
-  const handleCancel = () => {
-    if (window.confirm('Bạn có chắc chắn muốn hủy bỏ toàn bộ các thay đổi chưa lưu?')) {
+  const handleCancel = async () => {
+    if (await confirm({ title: 'Hủy bỏ thay đổi', message: 'Bạn có chắc chắn muốn hủy bỏ toàn bộ các thay đổi chưa lưu?', confirmText: 'Hủy thay đổi' })) {
       // Reset profile values
       setProfileData(prev => ({
         ...prev,
@@ -294,7 +296,7 @@ export default function Settings() {
         )}
 
         {/* Content Box */}
-        <div className="bg-white dark:bg-surface-container-low rounded-[2rem] md:rounded-[3rem] shadow-xl shadow-surface-variant/5 border border-outline-variant/10 overflow-hidden">
+        <div className="bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/20 overflow-hidden">
           <form onSubmit={handleSubmit} className="divide-y divide-outline-variant/10">
             {/* SECTION 1: PROFILE INFO */}
             <div className="p-8 md:p-12 space-y-8">

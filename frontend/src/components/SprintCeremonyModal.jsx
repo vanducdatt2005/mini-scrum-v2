@@ -2,8 +2,10 @@
 // US-023: Sprint Review  |  US-024: Sprint Retrospective
 import { useState, useEffect } from 'react';
 import api from '../services/api';
+import { useDialog } from '../context/DialogContext';
 
 export default function SprintCeremonyModal({ isOpen, onClose, sprint, userRole }) {
+  const { confirm } = useDialog();
   const [activeTab, setActiveTab] = useState('review'); // 'review' | 'retrospective'
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -121,7 +123,7 @@ export default function SprintCeremonyModal({ isOpen, onClose, sprint, userRole 
   };
 
   const handleDeleteReviewItem = async (itemId) => {
-    if (!window.confirm('Bạn có chắc muốn xóa nhận xét này?')) return;
+    if (!(await confirm({ title: 'Xóa nhận xét', message: 'Bạn có chắc muốn xóa nhận xét này?', confirmText: 'Xóa' }))) return;
     try {
       const res = await api.delete(`/sprints/${sprint.id}/review/items/${itemId}`);
       setReviewItems(res.data.items || []);
@@ -156,7 +158,7 @@ export default function SprintCeremonyModal({ isOpen, onClose, sprint, userRole 
   };
 
   const handleDeleteItem = async (itemId) => {
-    if (!window.confirm('Bạn có chắc muốn xóa ý kiến này?')) return;
+    if (!(await confirm({ title: 'Xóa ý kiến', message: 'Bạn có chắc muốn xóa ý kiến này?', confirmText: 'Xóa' }))) return;
     try {
       const res = await api.delete(`/sprints/${sprint.id}/retrospective/items/${itemId}`);
       setRetroItems(res.data.items || []);
@@ -170,8 +172,8 @@ export default function SprintCeremonyModal({ isOpen, onClose, sprint, userRole 
   if (!isOpen || !sprint) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[110] flex items-center justify-center p-4 animate-in fade-in duration-300">
-      <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden border border-outline-variant/10 animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[110] flex items-center justify-center p-4">
+      <div className="bg-surface-container-lowest rounded-xl w-full max-w-2xl shadow-lg overflow-hidden border border-outline-variant/25 flex flex-col max-h-[90vh]">
 
         {/* ===== HEADER ===== */}
         <div className="p-8 pb-0 border-b border-outline-variant/10 bg-surface-container-low">

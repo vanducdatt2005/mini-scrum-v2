@@ -351,8 +351,8 @@ export default function DailyDigestBoard({
                 /* ======================================================== */
                 /* POSITIVE EMPTY STATE KHI BẬT ONLY BLOCKED (AC2)          */
                 /* ======================================================== */
-                <div className="bg-emerald-500/5 border-2 border-dashed border-emerald-500/20 rounded-[32px] p-12 text-center max-w-xl mx-auto my-6 animate-in fade-in duration-500">
-                    <div className="w-20 h-20 rounded-3xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto mb-4 shadow-inner">
+                <div className="bg-emerald-500/5 border border-dashed border-emerald-500/25 rounded-xl p-10 text-center max-w-xl mx-auto my-6">
+                    <div className="w-16 h-16 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto mb-4">
                         <span className="material-symbols-outlined text-5xl">celebration</span>
                     </div>
                     <h3 className="text-xl font-black text-emerald-950 dark:text-emerald-200 mb-2">
@@ -372,8 +372,8 @@ export default function DailyDigestBoard({
                 </div>
             ) : filteredItems.length === 0 ? (
                 /* EMPTY STATE KHI CHƯA CÓ AI NỘP */
-                <div className="bg-surface-container-low/40 border-2 border-dashed border-outline-variant/20 rounded-[32px] p-12 text-center max-w-xl mx-auto my-6 text-on-surface-variant">
-                    <div className="w-16 h-16 rounded-2xl bg-surface-container-highest flex items-center justify-center mx-auto mb-3 text-on-surface-variant/50">
+                <div className="bg-surface-container-low/40 border border-dashed border-outline-variant/25 rounded-xl p-10 text-center max-w-xl mx-auto my-6 text-on-surface-variant">
+                    <div className="w-14 h-14 rounded-xl bg-surface-container-highest flex items-center justify-center mx-auto mb-3 text-on-surface-variant/50">
                         <span className="material-symbols-outlined text-3xl">event_busy</span>
                     </div>
                     <h3 className="text-lg font-bold text-on-surface mb-1">
@@ -393,7 +393,7 @@ export default function DailyDigestBoard({
                         return (
                             <div
                                 key={item.id}
-                                className={`rounded-[28px] p-5 md:p-6 transition-all duration-300 flex flex-col justify-between shadow-sm hover:shadow-md border relative overflow-hidden ${
+                                className={`rounded-xl p-5 transition-colors flex flex-col justify-between shadow-xs border relative overflow-hidden ${
                                     isBlocked
                                         ? isResolved
                                             ? 'bg-emerald-500/5 border-emerald-500/25 hover:border-emerald-500/40'

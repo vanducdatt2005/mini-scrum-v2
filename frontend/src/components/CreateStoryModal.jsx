@@ -123,9 +123,9 @@ export default function CreateStoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-black/50 backdrop-blur-xs">
       
-      <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+      <div className="bg-surface-container-lowest w-full max-w-lg rounded-xl shadow-lg border border-outline-variant/25 overflow-hidden flex flex-col max-h-[92dvh]">
         
         {/* Header */}
         <div className="p-6 border-b border-outline-variant/10 flex items-center justify-between bg-surface-container-low">

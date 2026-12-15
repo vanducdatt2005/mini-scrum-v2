@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {useAuth} from "../context/AuthContext";
+import { useDialog } from "../context/DialogContext";
+import { toast } from "react-hot-toast";
 import useSocket from "../hooks/useSocket";
 import useBoardReconciliation from "../hooks/useBoardReconciliation";
 import { sanitizeStoriesTree, deduplicateById } from "../utils/boardReconciliation";
@@ -44,6 +46,7 @@ import api, {
 export default function Backlog() {
   const { projectId } = useParams();
   const { user: currentUser } = useAuth();
+  const { confirm, prompt } = useDialog();
   // === State cũ giữ nguyên (US-007 & US-008) ===
   const [searchTerm, setSearchTerm] = useState("");
   const [filterPriority, setFilterPriority] = useState("ALL");
@@ -264,9 +267,9 @@ export default function Backlog() {
         } catch (err) {
           console.error("Lỗi cập nhật task:", err);
           if (err.response?.status === 409) {
-            alert(err.response?.data?.message || "Task đã bị thay đổi bởi người khác. Vui lòng thử lại!");
+            toast.error(err.response?.data?.message || "Task đã bị thay đổi bởi người khác. Vui lòng thử lại!");
           } else {
-            alert("Không thể cập nhật trạng thái Task");
+            toast.error("Không thể cập nhật trạng thái Task");
           }
           await loadData(); // Rollback
         }
@@ -311,7 +314,7 @@ export default function Backlog() {
           return;
         } catch (err) {
           console.error("Lỗi chuyển cột:", err);
-          alert("Không thể chuyển trạng thái task");
+          toast.error("Không thể chuyển trạng thái task");
         }
       }
       return;
@@ -354,7 +357,7 @@ export default function Backlog() {
         await loadData();
       } catch (err) {
         console.error(err);
-        alert("Không thể đưa vào Sprint");
+        toast.error("Không thể đưa vào Sprint");
       }
       return;
     }
@@ -366,7 +369,7 @@ export default function Backlog() {
         await loadData();
       } catch (err) {
         console.error(err);
-        alert("Không thể rút về Backlog");
+        toast.error("Không thể rút về Backlog");
       }
       return;
     }
@@ -391,7 +394,7 @@ export default function Backlog() {
       setIsTaskModalOpen(false);
       setTaskStory(null);
     } catch (err) {
-      alert("Lỗi khi tạo Task");
+      toast.error("Lỗi khi tạo Task");
     } finally {
       setIsSubmitting(false);
     }
@@ -415,19 +418,19 @@ export default function Backlog() {
       setEditingStory(null);
     } catch (error) {
       console.error("Lỗi khi lưu User Story:", error);
-      window.alert(error.response?.data?.message || error.response?.data?.error || "Lỗi khi lưu User Story!");
+      toast.error(error.response?.data?.message || error.response?.data?.error || "Lỗi khi lưu User Story!");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteStory = async (storyId) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa User Story này?")) return;
+    if (!(await confirm({ title: 'Xóa User Story', message: 'Bạn có chắc chắn muốn xóa User Story này?', confirmText: 'Xóa' }))) return;
     try {
       await api.delete(`/userstory/${storyId}`);
       await loadData();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi khi xóa!");
+      toast.error(e.response?.data?.error || "Lỗi khi xóa!");
     }
   };
 
@@ -442,13 +445,13 @@ export default function Backlog() {
   };
 
   const handleAssignStory = async (storyId) => {
-    const email = window.prompt("Nhập Email của người phụ trách:");
+    const email = await prompt({ title: 'Gán User Story', label: 'Email người phụ trách', placeholder: 'name@company.com', confirmText: 'Gán' });
     if (!email) return;
     try {
       await api.patch(`/userstory/${storyId}/assign`, { email });
       await loadData();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi assign!");
+      toast.error(e.response?.data?.error || "Lỗi assign!");
     }
   };
 
@@ -457,29 +460,29 @@ export default function Backlog() {
       await updateUserStory(storyId, { assigneeId });
       await loadData();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi gán thành viên!");
+      toast.error(e.response?.data?.error || "Lỗi gán thành viên!");
     }
   };
 
   const handleAssignTask = async (taskId) => {
-    const email = window.prompt("Nhập Email của người phụ trách Task:");
+    const email = await prompt({ title: 'Gán Task', label: 'Email người phụ trách Task', placeholder: 'name@company.com', confirmText: 'Gán' });
     if (!email) return;
     try {
       const taskObj = stories.flatMap(s => s.tasks || []).find(t => t.id === taskId);
       await assignTaskByEmail(taskId, email, taskObj?.version ?? 1);
       await loadData();
     } catch (e) {
-      window.alert(e.response?.data?.message || e.response?.data?.error || "Lỗi gán Task!");
+      toast.error(e.response?.data?.message || e.response?.data?.error || "Lỗi gán Task!");
     }
   };
 
   const handleDeleteTask = async (taskId) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa Task này?")) return;
+    if (!(await confirm({ title: 'Xóa Task', message: 'Bạn có chắc chắn muốn xóa Task này?', confirmText: 'Xóa' }))) return;
     try {
       await api.delete(`/tasks/${taskId}`);
       await loadData();
     } catch (e) {
-      window.alert(e.response?.data?.error || "Lỗi khi xóa Task!");
+      toast.error(e.response?.data?.error || "Lỗi khi xóa Task!");
     }
   };
 
@@ -489,7 +492,7 @@ export default function Backlog() {
       await loadData();
     } catch (err) {
       console.error("Lỗi cập nhật status Sprint:", err);
-      alert(err.response?.data?.error || "Không thể cập nhật trạng thái Sprint.");
+      toast.error(err.response?.data?.error || "Không thể cập nhật trạng thái Sprint.");
     }
   };
 
@@ -510,14 +513,14 @@ export default function Backlog() {
   };
 
   const handleBulkDelete = async () => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa ${selectedStories.length} User Story này?`)) return;
+    if (!(await confirm({ title: 'Xóa hàng loạt', message: `Bạn có chắc chắn muốn xóa ${selectedStories.length} User Story này?`, confirmText: 'Xóa tất cả' }))) return;
     try {
       setIsSubmitting(true);
       await Promise.all(selectedStories.map(id => api.delete(`/userstory/${id}`)));
       setSelectedStories([]);
       await loadData();
     } catch (e) {
-      window.alert("Lỗi khi xóa một số User Story!");
+      toast.error("Lỗi khi xóa một số User Story!");
     } finally {
       setIsSubmitting(false);
     }
@@ -530,7 +533,7 @@ export default function Backlog() {
       setSelectedStories([]);
       await loadData();
     } catch (err) {
-      window.alert("Có lỗi khi đưa các User Story vào Sprint");
+      toast.error("Có lỗi khi đưa các User Story vào Sprint");
     } finally {
       setIsSubmitting(false);
     }
@@ -543,7 +546,7 @@ export default function Backlog() {
       setSelectedStories([]);
       await loadData();
     } catch (err) {
-      window.alert("Có lỗi khi rút các User Story về Backlog");
+      toast.error("Có lỗi khi rút các User Story về Backlog");
     } finally {
       setIsSubmitting(false);
     }
@@ -627,14 +630,16 @@ export default function Backlog() {
               onMoveToSprint={async (id) => {
                 const latestSprint = sprints.find((s) => s.status === "PLANNED") || sprints[0];
                 if (!latestSprint) {
-                  alert("Vui lòng tạo một Sprint trước.");
+                  toast.error("Vui lòng tạo một Sprint trước.");
                   return;
                 }
-                if (window.confirm(`Đưa User Story này vào ${latestSprint.name}?`)) {
+                if (await confirm({ title: 'Đưa vào Sprint', message: `Đưa User Story này vào ${latestSprint.name}?`, variant: 'primary', confirmText: 'Đưa vào' })) {
                   try {
                     await updateUserStory(id, { sprintId: latestSprint.id, status: "TODO" });
                     await loadData();
-                  } catch (err) {}
+                  } catch (err) {
+                    toast.error("Không thể đưa vào Sprint");
+                  }
                 }
               }}
               onAddTask={(id, title) => {
@@ -720,7 +725,7 @@ export default function Backlog() {
                         await loadData();
                       } catch (err) {
                         console.error(err);
-                        alert("Không thể rút về Backlog");
+                        toast.error("Không thể rút về Backlog");
                       }
                     }}
                     onAddTask={(id, title) => {
@@ -762,7 +767,7 @@ export default function Backlog() {
                         await loadData();
                       } catch (err) {
                         console.error(err);
-                        alert("Không thể rút về Backlog");
+                        toast.error("Không thể rút về Backlog");
                       }
                     }}
                     onAddTask={(id, title) => {
@@ -835,7 +840,7 @@ export default function Backlog() {
                             await loadData();
                           } catch (err) {
                             console.error(err);
-                            alert("Không thể rút về Backlog");
+                            toast.error("Không thể rút về Backlog");
                           }
                         }}
                         onAddTask={(id, title) => {

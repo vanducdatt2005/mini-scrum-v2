@@ -5,6 +5,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { SortableUserStoryCard } from "./SortableUserStoryCard";
 import useSocket from '../hooks/useSocket';
 import api from '../services/api';
+import { Button } from './ui/Primitives';
 
 export default function ProductBacklog({
   stories = [],
@@ -192,6 +193,38 @@ useSocket(projectId, handleRealTimeUpdate);
   const displayTotalItems = useServerMode ? serverPagination.totalElements : stories.length;
   const displayAllTags = useServerMode ? allServerTags : allTags;
 
+  const activePage = useServerMode ? serverPagination.page : currentPage;
+  const totalPageCount = Math.max(1, displayTotalPages || 1);
+  const activePageSize = useServerMode ? (serverPagination.size || 12) : itemsPerPage;
+  const rangeStart = displayTotalItems === 0 ? 0 : (activePage - 1) * activePageSize + 1;
+  const rangeEnd = Math.min(displayTotalItems, (activePage - 1) * activePageSize + displayStories.length);
+
+  const handlePageChange = (nextPage) => {
+    const clamped = Math.max(1, Math.min(totalPageCount, nextPage));
+    if (clamped === activePage) return;
+    if (useServerMode) {
+      setServerPagination((prev) => ({ ...prev, page: clamped }));
+    } else {
+      setCurrentPage(clamped);
+    }
+  };
+
+  const getPageNumbers = () => {
+    if (totalPageCount <= 5) {
+      return Array.from({ length: totalPageCount }, (_, i) => i + 1);
+    }
+    const pages = new Set([1, totalPageCount, activePage - 1, activePage, activePage + 1]);
+    const sorted = [...pages].filter((p) => p >= 1 && p <= totalPageCount).sort((a, b) => a - b);
+    const result = [];
+    for (let i = 0; i < sorted.length; i += 1) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+        result.push('...');
+      }
+      result.push(sorted[i]);
+    }
+    return result;
+  };
+
   return (
     <section>
       <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-8 gap-6">
@@ -222,13 +255,13 @@ useSocket(projectId, handleRealTimeUpdate);
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:items-center gap-3 flex-1 lg:justify-end">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:items-center gap-2.5 flex-1 lg:justify-end">
           {/* Search */}
-          <div className="relative w-full lg:max-w-xs transition-all focus-within:lg:max-w-sm">
+          <div className="relative w-full lg:max-w-xs">
             <input
               type="text"
               placeholder="Tìm theo tiêu đề hoặc mô tả..."
-              className="pl-11 pr-4 py-3 w-full bg-surface-container-low rounded-2xl border border-outline-variant/10 focus:border-primary focus:ring-4 focus:ring-primary/5 outline-none transition-all text-sm font-medium"
+              className="min-h-[44px] pl-10 pr-4 py-2 w-full bg-surface-container-low rounded-lg border border-outline-variant/20 focus:border-primary focus:ring-2 focus:ring-primary/10 outline-none transition-colors text-sm font-medium"
               value={useServerMode ? internalSearchTerm : searchTerm}
               onChange={(e) => {
                 const value = e.target.value;
@@ -240,7 +273,7 @@ useSocket(projectId, handleRealTimeUpdate);
                 }
               }}
             />
-            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-xl">search</span>
+            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50 text-lg">search</span>
           </div>
 
           {/* Group Filters on Mobile */}
@@ -258,14 +291,14 @@ useSocket(projectId, handleRealTimeUpdate);
                     onFilterPriorityChange(value);
                   }
                 }}
-                className="appearance-none bg-surface-container-low px-4 py-3 w-full lg:w-40 rounded-2xl border border-outline-variant/10 focus:border-primary outline-none cursor-pointer text-xs font-black uppercase tracking-widest text-on-surface-variant"
+                className="min-h-[44px] appearance-none bg-surface-container-low px-3.5 py-2 pr-8 w-full lg:w-40 rounded-lg border border-outline-variant/20 focus:border-primary outline-none cursor-pointer text-xs font-bold uppercase tracking-wider text-on-surface-variant"
               >
                 <option value="ALL">Mọi ưu tiên</option>
                 <option value="HIGH">🔴 HIGH</option>
                 <option value="MEDIUM">🟠 MEDIUM</option>
                 <option value="LOW">🟢 LOW</option>
               </select>
-              <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-primary text-lg pointer-events-none">expand_more</span>
+              <span className="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-primary text-lg pointer-events-none">expand_more</span>
             </div>
 
             {/* Filter Status */}
@@ -281,7 +314,7 @@ useSocket(projectId, handleRealTimeUpdate);
                     onFilterStatusChange(value);
                   }
                 }}
-                className="appearance-none bg-surface-container-low px-4 py-3 w-full lg:w-44 rounded-2xl border border-outline-variant/10 focus:border-primary outline-none cursor-pointer text-xs font-black uppercase tracking-widest text-on-surface-variant"
+                className="min-h-[44px] appearance-none bg-surface-container-low px-3.5 py-2 pr-8 w-full lg:w-44 rounded-lg border border-outline-variant/20 focus:border-primary outline-none cursor-pointer text-xs font-bold uppercase tracking-wider text-on-surface-variant"
               >
                 <option value="ALL">Mọi trạng thái</option>
                 <option value="BACKLOG">Backlog</option>
@@ -289,7 +322,7 @@ useSocket(projectId, handleRealTimeUpdate);
                 <option value="IN_PROGRESS">In Progress</option>
                 <option value="DONE">Done</option>
               </select>
-              <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-primary text-lg pointer-events-none">expand_more</span>
+              <span className="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-primary text-lg pointer-events-none">expand_more</span>
             </div>
           </div>
 
@@ -306,7 +339,7 @@ useSocket(projectId, handleRealTimeUpdate);
                   onFilterTagChange(value);
                 }
               }}
-              className="appearance-none bg-surface-container-low px-4 py-3 w-full lg:w-40 rounded-2xl border border-outline-variant/10 focus:border-primary outline-none cursor-pointer text-xs font-black uppercase tracking-widest text-on-surface-variant"
+              className="min-h-[44px] appearance-none bg-surface-container-low px-3.5 py-2 pr-8 w-full lg:w-40 rounded-lg border border-outline-variant/20 focus:border-primary outline-none cursor-pointer text-xs font-bold uppercase tracking-wider text-on-surface-variant"
             >
               <option value="ALL">Mọi Nhãn</option>
               {displayAllTags.map(tag => (
@@ -321,7 +354,7 @@ useSocket(projectId, handleRealTimeUpdate);
       {/* Khu vực kéo thả */}
       <div 
         ref={setNodeRef} 
-        className="min-h-[350px] border border-dashed border-outline-variant/40 rounded-2xl overflow-hidden transition-all bg-surface"
+        className="min-h-[320px] border border-outline-variant/60 dark:border-[#2d3748] rounded-xl overflow-hidden transition-colors bg-surface-container-lowest shadow-2xs"
       >
         <SortableContext 
           items={displayStories.map((story) => story.id)}
@@ -360,26 +393,56 @@ useSocket(projectId, handleRealTimeUpdate);
         </SortableContext>
       </div>
 
-      {/* Phân trang */}
-      {(displayTotalPages > 1 || totalPages > 1) && (
-        <div className="flex items-center justify-center gap-2 mt-4 mb-2">
-          <button
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="p-1 px-3 rounded-lg border border-outline-variant/30 text-sm font-medium hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            Trang trước
-          </button>
-          <span className="text-sm text-on-surface-variant font-medium px-2">
-            Trang {currentPage} / {displayTotalPages || totalPages}
+      {/* Phân trang (Server-side & Client-side) */}
+      {totalPageCount > 1 && (
+        <div className="mt-4 px-4 py-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 dark:border-[#2d3748] shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span className="text-xs text-on-surface-variant tabular-nums">
+            Hiển thị <strong className="text-on-surface">{rangeStart}–{rangeEnd}</strong> / <strong className="text-on-surface">{displayTotalItems}</strong> stories
           </span>
-          <button
-            onClick={() => setCurrentPage(p => Math.min(displayTotalPages || totalPages, p + 1))}
-            disabled={currentPage === (displayTotalPages || totalPages)}
-            className="p-1 px-3 rounded-lg border border-outline-variant/30 text-sm font-medium hover:bg-surface-container-high disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            Trang sau
-          </button>
+
+          <div className="flex items-center gap-1.5 flex-wrap justify-center">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="chevron_left"
+              disabled={activePage <= 1 || loading}
+              onClick={() => handlePageChange(activePage - 1)}
+            >
+              Trước
+            </Button>
+
+            {getPageNumbers().map((item, idx) =>
+              item === '...' ? (
+                <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-on-surface-variant select-none">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handlePageChange(item)}
+                  className={`min-w-[36px] min-h-[36px] px-2.5 rounded-lg text-xs font-semibold tabular-nums border transition-colors cursor-pointer disabled:opacity-60 ${
+                    item === activePage
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface-container-lowest dark:bg-[#1e2532] text-on-surface border-outline-variant/60 dark:border-[#2d3748] hover:bg-surface-container-low dark:hover:bg-[#252e3f]'
+                  }`}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={activePage >= totalPageCount || loading}
+              onClick={() => handlePageChange(activePage + 1)}
+            >
+              <span>Sau</span>
+              <span className="material-symbols-outlined text-[18px] leading-none">chevron_right</span>
+            </Button>
+          </div>
         </div>
       )}
 
@@ -387,10 +450,10 @@ useSocket(projectId, handleRealTimeUpdate);
       {isManagement && (
         <div
           onClick={onAddStory}
-          className="mt-6 border border-dashed border-outline-variant/30 p-3 rounded-xl flex items-center justify-center gap-2 text-on-surface-variant/60 hover:bg-primary/5 hover:text-primary hover:border-primary/40 transition-all cursor-pointer group bg-surface-container-lowest"
+          className="mt-4 border border-dashed border-outline-variant/60 dark:border-[#2d3748] p-3 rounded-xl flex items-center justify-center gap-2 text-on-surface-variant hover:bg-primary/5 hover:text-primary hover:border-primary/40 transition-colors cursor-pointer group bg-surface-container-lowest"
         >
-          <span className="material-symbols-outlined group-hover:rotate-90 transition-transform text-xl">add_circle</span>
-          <span className="font-bold text-sm">Thêm User Story mới vào Backlog</span>
+          <span className="material-symbols-outlined group-hover:rotate-90 transition-transform text-lg">add_circle</span>
+          <span className="font-semibold text-sm">Thêm User Story mới vào Backlog</span>
         </div>
       )}
     </section>

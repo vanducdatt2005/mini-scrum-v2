@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import MainLayout from '../components/MainLayout';
-import { useSidebar } from '../context/SidebarContext';
+import AppHeader from '../components/AppHeader';
 import StandupHistory from '../components/StandupHistory';
 import QuickDailyStandupForm from '../components/QuickDailyStandupForm';
 import OpenBlockersPanel from '../components/OpenBlockersPanel';
@@ -41,7 +41,6 @@ export default function StandupPage() {
     const [editingReminderTime, setEditingReminderTime] = useState(false);
     const [reminderTimeDraft, setReminderTimeDraft] = useState('09:00');
     const [savingReminderTime, setSavingReminderTime] = useState(false);
-    const { toggle } = useSidebar();
 
     useEffect(() => {
         loadData();
@@ -203,141 +202,151 @@ export default function StandupPage() {
     };
 
     return (
-        <MainLayout projectId={projectId} activePage="Standup" header={
-            <div className="flex items-center justify-between flex-wrap gap-3 px-4 md:px-8 pt-4 md:pt-6 mb-4 md:mb-8">
-                <div className="flex items-center gap-2 md:gap-4">
-                    <button 
-                      onClick={toggle}
-                      className="p-2 -ml-2 text-on-surface-variant hover:bg-surface-container-high rounded-full transition-colors md:hidden"
-                    >
-                      <span className="material-symbols-outlined">menu</span>
-                    </button>
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <h1 className="text-xl md:text-2xl font-bold text-on-surface">Daily Stand-up</h1>
-                        <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-[10px] font-black uppercase tracking-widest truncate max-w-[150px]">
-                            {project?.name}
-                        </span>
-                        {activeSprint && (
-                            <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded-full text-[10px] font-black uppercase tracking-widest">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                {activeSprint.name}
-                            </span>
-                        )}
-                    </div>
-                </div>
-
-                {/* US47: Badge giờ nhắc nhẹ Daily trong giờ Sprint */}
-                <div className="flex items-center gap-2">
-                    {editingReminderTime && canManageReminder ? (
-                        <div className="flex items-center gap-1.5 bg-surface-container-lowest border border-sky-400/40 px-3 py-1.5 rounded-2xl shadow-sm">
-                            <span className="material-symbols-outlined text-sm text-sky-600">schedule</span>
-                            <input
-                                type="time"
-                                value={reminderTimeDraft}
-                                onChange={(e) => setReminderTimeDraft(e.target.value)}
-                                className="bg-transparent text-xs font-mono font-bold text-on-surface focus:outline-none"
-                            />
-                            <button
-                                type="button"
-                                disabled={savingReminderTime}
-                                onClick={handleSaveQuickReminderTime}
-                                className="px-2.5 py-1 rounded-xl bg-sky-600 text-white text-[11px] font-bold hover:bg-sky-700"
-                            >
-                                {savingReminderTime ? '...' : 'Lưu'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setEditingReminderTime(false)}
-                                className="p-1 text-on-surface-variant hover:text-on-surface"
-                            >
-                                <span className="material-symbols-outlined text-sm">close</span>
-                            </button>
-                        </div>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => canManageReminder && setEditingReminderTime(true)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
-                                project?.dailyReminderEnabled && project?.dailyReminderTime
-                                    ? 'bg-sky-500/10 text-sky-800 border-sky-500/30'
-                                    : 'bg-surface-container text-on-surface-variant border-outline-variant/20'
-                            } ${canManageReminder ? 'hover:bg-sky-500/20 cursor-pointer' : 'cursor-default'}`}
-                            title={canManageReminder ? 'Nhấn để chỉnh giờ nhắc nhẹ Daily (±15 phút trong Sprint Active)' : 'Lịch nhắc nhẹ Daily của dự án'}
-                        >
-                            <span className="material-symbols-outlined text-sm text-sky-600">notifications_active</span>
-                            <span>
-                                {project?.dailyReminderEnabled && project?.dailyReminderTime
-                                    ? `Nhắc Daily: ${project.dailyReminderTime} (±15')`
-                                    : 'Chưa đặt giờ nhắc Daily'}
-                            </span>
-                            {canManageReminder && (
-                                <span className="material-symbols-outlined text-xs opacity-70">edit</span>
+        <MainLayout
+            projectId={projectId}
+            activePage="Standup"
+            header={
+                <AppHeader
+                    projectId={projectId}
+                    leftContent={
+                        <div className="flex items-center gap-2 min-w-0">
+                            <h1 className="text-sm sm:text-base md:text-lg font-bold text-on-surface truncate font-['Manrope']">
+                                Daily Stand-up
+                            </h1>
+                            {project?.name && (
+                                <span className="hidden sm:inline-block px-2 py-0.5 bg-primary/10 text-primary rounded-md text-[11px] font-semibold truncate max-w-[140px]">
+                                    {project.name}
+                                </span>
                             )}
-                        </button>
-                    )}
-                </div>
-            </div>
-        }>
-            <div className="max-w-6xl mx-auto py-6 md:py-8 px-2 md:px-4">
+                            {activeSprint && (
+                                <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 rounded-md text-[11px] font-semibold shrink-0">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                    {activeSprint.name}
+                                </span>
+                            )}
+                        </div>
+                    }
+                    actions={
+                        <div className="flex items-center">
+                            {editingReminderTime && canManageReminder ? (
+                                <div className="flex items-center gap-1 bg-surface-container-low dark:bg-[#1e2532] border border-sky-500/40 px-2 py-1 rounded-lg">
+                                    <input
+                                        type="time"
+                                        value={reminderTimeDraft}
+                                        onChange={(e) => setReminderTimeDraft(e.target.value)}
+                                        className="bg-transparent text-xs font-mono font-bold text-on-surface focus:outline-none w-20"
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={savingReminderTime}
+                                        onClick={handleSaveQuickReminderTime}
+                                        className="px-2 py-1 rounded-md bg-primary text-on-primary text-[11px] font-semibold cursor-pointer"
+                                    >
+                                        {savingReminderTime ? '...' : 'Lưu'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingReminderTime(false)}
+                                        className="p-0.5 text-on-surface-variant hover:text-on-surface cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-sm">close</span>
+                                    </button>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => canManageReminder && setEditingReminderTime(true)}
+                                    className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                                        project?.dailyReminderEnabled && project?.dailyReminderTime
+                                            ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
+                                            : 'bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant border-outline-variant/60 dark:border-[#2d3748]'
+                                    } ${canManageReminder ? 'hover:bg-sky-500/20 cursor-pointer' : 'cursor-default'}`}
+                                    title={canManageReminder ? 'Nhấn để chỉnh giờ nhắc nhẹ Daily (±15 phút trong Sprint Active)' : 'Lịch nhắc nhẹ Daily của dự án'}
+                                >
+                                    <span className="material-symbols-outlined text-[15px] text-sky-500">notifications_active</span>
+                                    <span className="hidden sm:inline">
+                                        {project?.dailyReminderEnabled && project?.dailyReminderTime
+                                            ? `Nhắc: ${project.dailyReminderTime}`
+                                            : 'Chưa đặt giờ nhắc'}
+                                    </span>
+                                    <span className="sm:hidden tabular-nums">
+                                        {project?.dailyReminderEnabled && project?.dailyReminderTime
+                                            ? project.dailyReminderTime
+                                            : 'Nhắc'}
+                                    </span>
+                                    {canManageReminder && (
+                                        <span className="material-symbols-outlined text-[12px] opacity-75">edit</span>
+                                    )}
+                                </button>
+                            )}
+                        </div>
+                    }
+                />
+            }
+        >
+            <div className="max-w-6xl mx-auto py-2 md:py-4">
                 {/* Banner Chuỗi Daily Liên Tiếp (Sprint Daily Streak) */}
                 {dailyStreak && (
-                    <div className="max-w-4xl mx-auto mb-6">
+                    <div className="max-w-4xl mx-auto mb-5">
                         <DailyStreakCard streak={dailyStreak} variant="compact" showAction={false} />
                     </div>
                 )}
 
-                {/* Tab Switcher */}
-                <div className="flex justify-center mb-6 md:mb-10 overflow-x-auto no-scrollbar">
-                    <div className="bg-surface-container-low p-1 rounded-[20px] md:rounded-[24px] flex gap-1 shadow-inner border border-outline-variant/5 min-w-fit">
+                {/* Tab Switcher (trái-sang-phải trên Mobile để không cắt mất 2 đầu) */}
+                <div className="flex justify-start md:justify-center mb-5 md:mb-7 overflow-x-auto no-scrollbar border-b border-outline-variant/60 dark:border-[#2d3748]">
+                    <div className="flex gap-1 min-w-fit">
                         <button 
+                            type="button"
                             onClick={() => setActiveTab('digest')}
-                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'digest' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                            className={`min-h-[40px] flex items-center gap-1.5 px-3 md:px-4 py-2 border-b-2 font-medium text-xs md:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${activeTab === 'digest' ? 'border-primary text-on-surface font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
                         >
-                            <span className="material-symbols-outlined text-lg">newspaper</span>
-                            Bản tin hôm nay
+                            <span className="material-symbols-outlined text-[17px]">newspaper</span>
+                            <span>Bản tin hôm nay</span>
                         </button>
 
                         <button 
+                            type="button"
                             onClick={() => setActiveTab('mood')}
-                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'mood' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                            className={`min-h-[40px] flex items-center gap-1.5 px-3 md:px-4 py-2 border-b-2 font-medium text-xs md:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${activeTab === 'mood' ? 'border-primary text-on-surface font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
                         >
-                            <span className="material-symbols-outlined text-lg">bar_chart</span>
-                            Mood tuần
+                            <span className="material-symbols-outlined text-[17px]">bar_chart</span>
+                            <span>Mood tuần</span>
                         </button>
 
                         <button 
+                            type="button"
                             onClick={() => setActiveTab('submit')}
-                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'submit' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                            className={`min-h-[40px] flex items-center gap-1.5 px-3 md:px-4 py-2 border-b-2 font-medium text-xs md:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${activeTab === 'submit' ? 'border-primary text-on-surface font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
                         >
-                            <span className="material-symbols-outlined text-lg">bolt</span>
-                            Quick Daily Form
+                            <span className="material-symbols-outlined text-[17px]">bolt</span>
+                            <span>Quick Daily Form</span>
                         </button>
                         
                         <button 
+                            type="button"
                             onClick={() => setActiveTab('history')}
-                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'history' ? 'bg-primary text-on-primary shadow-lg shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                            className={`min-h-[40px] flex items-center gap-1.5 px-3 md:px-4 py-2 border-b-2 font-medium text-xs md:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${activeTab === 'history' ? 'border-primary text-on-surface font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
                         >
-                            <span className="material-symbols-outlined text-lg">history</span>
-                            Lịch sử Stand-up
-                            <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'history' ? 'bg-on-primary/20 text-on-primary' : 'bg-surface-container-highest text-on-surface-variant'}`}>
+                            <span className="material-symbols-outlined text-[17px]">history</span>
+                            <span>Lịch sử</span>
+                            <span className={`px-1.5 py-0.5 rounded-md text-[10px] tabular-nums ${activeTab === 'history' ? 'bg-primary/15 text-primary font-semibold' : 'bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant'}`}>
                                 {standups.length}
                             </span>
                         </button>
 
                         <button 
+                            type="button"
                             onClick={() => setActiveTab('blockers')}
-                            className={`flex items-center gap-2 px-4 md:px-7 py-2.5 md:py-3 rounded-[16px] md:rounded-[20px] font-bold text-xs md:text-sm transition-all duration-300 whitespace-nowrap ${activeTab === 'blockers' ? 'bg-red-600 text-white shadow-lg shadow-red-500/25' : 'text-on-surface-variant hover:bg-surface-container-high'}`}
+                            className={`min-h-[40px] flex items-center gap-1.5 px-3 md:px-4 py-2 border-b-2 font-medium text-xs md:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none ${activeTab === 'blockers' ? 'border-red-500 text-red-600 dark:text-red-400 font-semibold' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}
                         >
-                            <span className="material-symbols-outlined text-lg">crisis_alert</span>
-                            Ai đang kẹt
+                            <span className="material-symbols-outlined text-[17px]">crisis_alert</span>
+                            <span>Ai đang kẹt</span>
                             {openBlockerCount > 0 ? (
-                                <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                                    activeTab === 'blockers' ? 'bg-white text-red-600' : 'bg-red-600 text-white animate-pulse'
-                                }`}>
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-600 text-white tabular-nums">
                                     {openBlockerCount}
                                 </span>
                             ) : (
-                                <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-medium opacity-60">
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-surface-container-low dark:bg-[#1e2532] text-on-surface-variant tabular-nums">
                                     0
                                 </span>
                             )}

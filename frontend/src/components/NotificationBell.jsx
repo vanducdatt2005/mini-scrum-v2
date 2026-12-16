@@ -94,16 +94,16 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
           <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
           <div 
             id="notification-dropdown"
-            className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-24px)] sm:w-96 bg-surface-container-lowest rounded-xl shadow-lg border border-outline-variant/25 overflow-hidden z-50"
+            className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-24px)] sm:w-96 bg-surface-container-lowest dark:bg-[#161b24] rounded-xl shadow-lg border border-outline-variant/60 dark:border-[#2d3748] overflow-hidden z-50"
           >
             {/* Dropdown Header */}
-            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-outline-variant/40 dark:border-[#2d3748] bg-surface-container-low dark:bg-[#1e2532] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">
+                <h4 className="text-sm font-bold text-on-surface uppercase tracking-wider">
                   Thông báo
                 </h4>
                 {totalUnread > 0 && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 bg-primary/10 text-primary dark:bg-primary/20 rounded-full">
+                  <span className="text-[11px] font-bold px-2 py-0.5 bg-primary/15 text-primary dark:bg-primary/25 rounded-full">
                     {totalUnread} mới
                   </span>
                 )}
@@ -119,7 +119,7 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
             </div>
 
             {/* Notification List Container */}
-            <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="max-h-96 overflow-y-auto custom-scrollbar divide-y divide-outline-variant/30 dark:divide-[#2d3748]">
               {/* Lời mời tham gia dự án */}
               {invitations.length > 0 && (
                 <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
@@ -171,8 +171,8 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
                     onClick={() => handleNotificationClick(notif)}
                     className={`p-4 transition-all cursor-pointer group flex items-start gap-3.5 relative ${
                       isUnread 
-                        ? 'bg-primary/[0.04] dark:bg-primary/[0.08] hover:bg-primary/[0.08] dark:hover:bg-primary/[0.12]' 
-                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 opacity-80 hover:opacity-100'
+                        ? 'bg-primary/[0.06] dark:bg-[#1e2532] hover:bg-primary/[0.1] dark:hover:bg-[#252e3f]' 
+                        : 'bg-surface-container-lowest dark:bg-[#161b24] hover:bg-surface-container-low dark:hover:bg-[#1e2532]/70 opacity-85 hover:opacity-100'
                     }`}
                   >
                     {/* Chấm xanh hiển thị thông báo Chưa đọc (AC2) */}
@@ -301,7 +301,7 @@ export default function NotificationBell({ invitations = [], onRespondInvite }) 
 
             {/* Dropdown Footer: Nút Đánh dấu tất cả là đã đọc (AC3) */}
             {notifications.length > 0 && (
-              <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 text-center">
+              <div className="px-5 py-3 border-t border-outline-variant/40 dark:border-[#2d3748] bg-surface-container-low dark:bg-[#1e2532] text-center">
                 <button 
                   onClick={markAllAsRead}
                   className="text-xs font-bold text-primary hover:text-primary-dark transition-all flex items-center justify-center gap-1 mx-auto"

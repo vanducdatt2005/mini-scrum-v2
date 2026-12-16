@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import ThemeToggle from "../components/ThemeToggle";
-import { BrandLogo, Button, Card, Input } from "../components/ui";
+import AuthSplitLayout from "../components/AuthSplitLayout";
+import { Button, Input } from "../components/ui";
 import { loginUser } from "../services/api"; // 🌟 Bước 1: Import hàm chuẩn từ api.js
 
 function Login() {
   const [form, setForm] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -40,73 +42,82 @@ function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-x-clip transition-colors duration-300">
-      {/* Theme Toggle - Top Right */}
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
-        <ThemeToggle />
-      </div>
+    <AuthSplitLayout
+      mode="login"
+      title="Đăng nhập"
+      subtitle="Chào mừng bạn quay lại quản lý Sprint cùng đội ngũ!"
+    >
+      {message && (
+        <div className="bg-error/10 border border-error/25 rounded-lg p-3.5 mb-5 flex items-center gap-2.5 text-error text-sm font-medium">
+          <span className="material-symbols-outlined text-lg shrink-0">error</span>
+          <span>{message}</span>
+        </div>
+      )}
 
-      <Card className="w-full max-w-md z-10" padding="p-5 sm:p-8">
-        {/* Logo */}
-        <div className="flex mb-7 justify-center">
-          <BrandLogo variant="full" size="lg" />
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <Input
+          label="Email"
+          type="email"
+          name="email"
+          icon="mail"
+          placeholder="nhapemail@gmail.com"
+          value={form.email}
+          onChange={handleChange}
+          required
+        />
+        <Input
+          label="Mật khẩu"
+          type={showPassword ? "text" : "password"}
+          name="password"
+          icon="lock"
+          placeholder="Nhập mật khẩu"
+          value={form.password}
+          onChange={handleChange}
+          required
+          rightElement={
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="p-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            >
+              <span className="material-symbols-outlined text-lg">
+                {showPassword ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+          }
+        />
+
+        <div className="flex items-center justify-between pt-0.5">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface-variant cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="w-4 h-4 rounded border-outline-variant/60 text-primary focus:ring-primary/30 cursor-pointer"
+            />
+            <span>Ghi nhớ đăng nhập</span>
+          </label>
+          <span className="text-xs font-semibold text-on-surface-variant/75">
+            Mini Scrum SSO
+          </span>
         </div>
 
-        <h1 className="text-2xl font-bold text-on-surface tracking-tight text-center mb-1.5 font-['Manrope']">Đăng nhập</h1>
-        <p className="text-sm text-on-surface-variant text-center mb-7">Tiếp tục quản lý Sprint cùng đội ngũ của bạn.</p>
-
-        {message && (
-          <div className="bg-error/10 border border-error/25 rounded-lg p-3.5 mb-6 flex items-center gap-2.5 text-error text-sm font-medium">
-            <span className="material-symbols-outlined text-lg">error</span>
-            {message}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            name="email"
-            placeholder="name@company.com"
-            value={form.email}
-            onChange={handleChange}
-            required
-          />
-          <Input
-            label="Mật khẩu"
-            type="password"
-            name="password"
-            placeholder="••••••••"
-            value={form.password}
-            onChange={handleChange}
-            required
-          />
-
-          <Button
-            type="submit"
-            size="lg"
-            loading={loading}
-            className="w-full mt-2"
-          >
-            {loading ? "Đang đăng nhập..." : "Đăng nhập ngay"}
-          </Button>
-        </form>
-
-        <div className="relative my-8">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-outline-variant/40 dark:border-[#2d3748]"></div>
-          </div>
-          <div className="relative flex justify-center text-xs uppercase font-semibold tracking-wider text-on-surface-variant">
-            <span className="bg-surface-container-lowest px-3">Hoặc</span>
-          </div>
-        </div>
-
-        <p className="text-center text-sm text-on-surface-variant font-medium">
-          Mới tham gia?{" "}
-          <Link to="/register" className="text-primary font-semibold hover:underline underline-offset-4">Tạo tài khoản</Link>
-        </p>
-      </Card>
-    </div>
+        <Button
+          type="submit"
+          size="lg"
+          loading={loading}
+          className="w-full mt-2"
+        >
+          <span>{loading ? "Đang đăng nhập..." : "Đăng nhập"}</span>
+          {!loading && (
+            <span className="material-symbols-outlined text-[18px] leading-none">
+              arrow_forward
+            </span>
+          )}
+        </Button>
+      </form>
+    </AuthSplitLayout>
   );
 }
 

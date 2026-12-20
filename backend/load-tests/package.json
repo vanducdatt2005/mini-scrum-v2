@@ -1,0 +1,13 @@
+{
+  "name": "mini-scrum-load-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Artillery load test scenarios (HTTP & Socket.IO) for Mini Scrum backend",
+  "scripts": {
+    "test:http": "artillery run http.yml",
+    "test:ws": "artillery run ws.yml"
+  },
+  "devDependencies": {
+    "artillery": "^2.0.34"
+  }
+}

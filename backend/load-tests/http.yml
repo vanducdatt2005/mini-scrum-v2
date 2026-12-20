@@ -1,0 +1,43 @@
+config:
+  target: "{{ $processEnvironment.BASE_URL }}"
+  phases:
+    - duration: 10
+      arrivalCount: "{{ $processEnvironment.VUSERS }}"
+      name: "HTTP load phase (50 or 100 virtual users via VUSERS)"
+  http:
+    timeout: 15
+  variables:
+    taskQuery: "a"
+
+scenarios:
+  - name: "Login and read project endpoints"
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            email: "{{ $processEnvironment.LOGIN_EMAIL }}"
+            password: "{{ $processEnvironment.LOGIN_PASSWORD }}"
+          capture:
+            - json: "$.token"
+              as: "authToken"
+      - get:
+          url: "/api/projects/{{ $processEnvironment.PROJECT_ID }}/settings"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - get:
+          url: "/api/project/{{ $processEnvironment.PROJECT_ID }}/board-state"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - get:
+          url: "/api/project/{{ $processEnvironment.PROJECT_ID }}/sprints"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - get:
+          url: "/api/projects/{{ $processEnvironment.PROJECT_ID }}/reports/velocity"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+      - get:
+          url: "/api/project/{{ $processEnvironment.PROJECT_ID }}/search-tasks?q={{ taskQuery }}"
+          headers:
+            Authorization: "Bearer {{ authToken }}"
+

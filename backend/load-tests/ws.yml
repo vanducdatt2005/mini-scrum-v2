@@ -1,0 +1,24 @@
+config:
+  target: "{{ $processEnvironment.BASE_URL }}"
+  phases:
+    - duration: 10
+      arrivalCount: "{{ $processEnvironment.VUSERS }}"
+      name: "Socket.IO connection hold phase (~30s)"
+  socketio:
+    transports:
+      - "websocket"
+    auth:
+      token: "{{ $processEnvironment.AUTH_TOKEN }}"
+
+scenarios:
+  - name: "Socket.IO connect, join project room, and hold 30s"
+    engine: socketio
+    flow:
+      - emit:
+          channel: "joinProject"
+          data: "{{ $processEnvironment.PROJECT_ID }}"
+        acknowledge:
+          match:
+            json: "$.0.status"
+            value: "ok"
+      - think: 30

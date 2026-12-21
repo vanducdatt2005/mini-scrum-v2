@@ -3,7 +3,6 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { Toaster } from 'react-hot-toast';
 import { NotificationProvider } from './context/NotificationContext';
 import { SocketProvider } from './context/SocketContext';
-import ConnectionStatusBanner from './components/ConnectionStatusBanner';
 import { SidebarProvider } from './context/SidebarContext';
 import { DialogProvider } from './context/DialogContext';
 import Register from "./pages/Register";
@@ -44,7 +43,6 @@ function App() {
         <SidebarProvider>
         <DialogProvider>
         <NotificationProvider>
-          <ConnectionStatusBanner />
           <Suspense fallback={<PageLoader />}>
             <Routes>
             <Route path="/" element={<Login />} />

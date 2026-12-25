@@ -198,7 +198,7 @@ export function TaskCard({
               className="w-6 h-6 rounded-full overflow-hidden bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold shadow-sm border border-primary/20"
               title={assignee.fullName || assignee.email}
             >
-              {assignee.avatar ? (
+              {getAvatarUrl(assignee.avatar) ? (
                 <img 
                   src={getAvatarUrl(assignee.avatar)} 
                   alt="Avatar" 

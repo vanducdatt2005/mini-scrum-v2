@@ -185,7 +185,7 @@ function ContributionRow({ c, index }) {
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full overflow-hidden bg-primary/10 flex items-center justify-center
             font-bold text-sm text-primary flex-shrink-0 border border-primary/10">
-            {c.user?.avatar ? (
+            {getAvatarUrl(c.user?.avatar) ? (
               <img 
                 src={getAvatarUrl(c.user.avatar)} 
                 alt="Avatar" 

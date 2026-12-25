@@ -3149,15 +3149,8 @@ app.get("/api/tasks/:taskId/worklogs", authMiddleware, async (req, res) => {
 
 // === USER PROFILE & SETTINGS API ===
 
-const avatarStorage = multer.diskStorage({
-  destination: 'uploads/',
-  filename: (req, file, cb) => {
-    cb(null, 'avatar-' + Date.now() + path.extname(file.originalname));
-  }
-});
-
 const avatarUpload = multer({
-  storage: avatarStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: (req, file, cb) => {
     const allowedTypes = /jpeg|jpg|png/;
@@ -3169,6 +3162,35 @@ const avatarUpload = multer({
     cb(new Error("Chỉ chấp nhận định dạng file ảnh .jpg, .jpeg, .png!"));
   }
 }).single('avatar');
+
+async function uploadAvatarToCloudinary(file) {
+  if (!process.env.CLOUDINARY_URL) {
+    throw new Error('Thiếu biến môi trường CLOUDINARY_URL để lưu ảnh đại diện');
+  }
+  const cloudinary = require('cloudinary').v2;
+  cloudinary.config({ secure: true });
+
+  const result = await new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'mini-scrum/avatars',
+        resource_type: 'image',
+        type: 'upload',
+        overwrite: false
+      },
+      (err, res) => {
+        if (err) return reject(err);
+        resolve(res);
+      }
+    );
+    stream.end(file.buffer);
+  });
+
+  if (!result?.secure_url) {
+    throw new Error('Cloudinary không trả về URL ảnh đại diện');
+  }
+  return result.secure_url;
+}
 
 // GET Profile
 app.get("/api/user/profile", authMiddleware, async (req, res) => {
@@ -3233,11 +3255,11 @@ app.patch("/api/user/profile", authMiddleware, (req, res) => {
       updateData.fullName = fullName.trim();
     }
 
-    if (req.file) {
-      updateData.avatar = `/uploads/${req.file.filename}`;
-    }
-
     try {
+      if (req.file) {
+        updateData.avatar = await uploadAvatarToCloudinary(req.file);
+      }
+
       const updatedUser = await prisma.user.update({
         where: { id: req.user.userId },
         data: updateData,

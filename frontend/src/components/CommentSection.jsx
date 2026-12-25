@@ -17,6 +17,17 @@ import { toast } from 'react-hot-toast';
 import useSocket from '../hooks/useSocket';
 import ImageLightbox from './ui/ImageLightbox';
 
+const SIGNED_URL_REFRESH_MS = 280 * 1000; // Làm mới trước khi link ký hết hạn (300s)
+
+function resolveAttachmentUrl(fileUrl) {
+  const resolvedUrl = resolveFileUrl(fileUrl);
+  const authToken = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  if (resolvedUrl && authToken && resolvedUrl.includes('/uploads/')) {
+    return `${resolvedUrl}${resolvedUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(authToken)}`;
+  }
+  return resolvedUrl;
+}
+
 export default function CommentSection({ 
   entityId, 
   entityType = 'story',   // 'story' hoặc 'task'
@@ -58,6 +69,7 @@ export default function CommentSection({
   const mentionDropdownRef = useRef(null);
 
   const scrollRef = useRef(null);
+  const lastAttachmentRefreshRef = useRef(0);
 
   const isStory = entityType.toLowerCase().includes('story');
   const getCommentsFn = isStory ? getStoryComments : getTaskComments;
@@ -112,6 +124,23 @@ export default function CommentSection({
       loadComments();
     }
   }, [entityId, loadComments]);
+
+  const hasAttachments = comments.some((c) => Array.isArray(c.attachments) && c.attachments.length > 0);
+  useEffect(() => {
+    if (!entityId || !hasAttachments) return;
+    const timer = setInterval(() => {
+      lastAttachmentRefreshRef.current = Date.now();
+      loadComments(true);
+    }, SIGNED_URL_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [entityId, hasAttachments, loadComments]);
+
+  const handleAttachmentImageError = useCallback(() => {
+    const now = Date.now();
+    if (now - lastAttachmentRefreshRef.current < 30000) return;
+    lastAttachmentRefreshRef.current = now;
+    loadComments(true);
+  }, [loadComments]);
 
   // 3. Socket Room và Real-time Listeners (AC4)
   useEffect(() => {
@@ -603,7 +632,7 @@ export default function CommentSection({
             >
               {/* Avatar người dùng */}
               <div className="w-8 h-8 rounded-full overflow-hidden bg-primary/10 text-primary flex items-center justify-center text-[11px] font-bold shrink-0 border border-primary/20 shadow-sm mt-0.5">
-                {authorAvatar ? (
+                {getAvatarUrl(authorAvatar) ? (
                   <img 
                     src={getAvatarUrl(authorAvatar)} 
                     alt={authorName} 
@@ -705,7 +734,7 @@ export default function CommentSection({
                   <div className="mt-2.5 pt-2 border-t border-outline-variant/15 flex flex-wrap gap-2">
                     {attachments.map((att) => {
                       const isImg = att.fileType && att.fileType.startsWith('image/');
-                      const fullUrl = resolveFileUrl(att.fileUrl);
+                      const fullUrl = resolveAttachmentUrl(att.fileUrl);
                       return (
                         <div 
                           key={att.id}
@@ -714,11 +743,16 @@ export default function CommentSection({
                           {isImg ? (
                             <button
                               type="button"
-                              onClick={() => setLightboxImage({ src: fullUrl, alt: att.fileName })}
+                              onClick={() => fullUrl && setLightboxImage({ src: fullUrl, alt: att.fileName })}
                               className="block w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20 cursor-zoom-in"
                               title="Nhấn để phóng to ảnh"
                             >
-                              <img src={fullUrl} alt={att.fileName} className="w-full h-full object-cover group-hover/att:scale-105 transition-transform" />
+                              <img
+                                src={fullUrl || undefined}
+                                alt={att.fileName}
+                                onError={handleAttachmentImageError}
+                                className="w-full h-full object-cover group-hover/att:scale-105 transition-transform"
+                              />
                             </button>
                           ) : (
                             <span className="material-symbols-outlined text-[18px] text-primary">description</span>
@@ -806,7 +840,7 @@ export default function CommentSection({
                   }`}
                 >
                   <div className="w-6 h-6 rounded-full overflow-hidden bg-primary/20 text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
-                    {member.avatar ? (
+                    {getAvatarUrl(member.avatar) ? (
                       <img src={getAvatarUrl(member.avatar)} alt={name} className="w-full h-full object-cover" />
                     ) : (
                       name.charAt(0).toUpperCase()

@@ -19,6 +19,14 @@ export const resolveFileUrl = (fileUrl, apiBaseUrl) => {
 
 export const getAvatarUrl = (avatarPath, apiBaseUrl) => {
   if (!avatarPath) return null;
-  return resolveFileUrl(avatarPath, apiBaseUrl);
+  const trimmed = String(avatarPath).trim();
+  if (!trimmed) return null;
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^\/?uploads\//i.test(trimmed)) {
+    return null;
+  }
+  return resolveFileUrl(trimmed, apiBaseUrl);
 };
 

@@ -246,7 +246,7 @@ export default function UserStoryCard({
               <div className="shrink-0 w-7 flex justify-center relative" onClick={(e) => e.stopPropagation()}>
                 {assignee?.fullName ? (
                   <div className="w-6 h-6 rounded-full overflow-hidden bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold shadow-sm" title={assignee.fullName}>
-                    {assignee.avatar ? (
+                    {getAvatarUrl(assignee.avatar) ? (
                       <img 
                         src={getAvatarUrl(assignee.avatar)} 
                         alt="Avatar" 
@@ -505,7 +505,7 @@ export default function UserStoryCard({
               className="w-7 h-7 rounded-full overflow-hidden bg-primary flex items-center justify-center text-on-primary font-bold text-xs shadow-xs"
               title={assignee.fullName}
             >
-              {assignee.avatar ? (
+              {getAvatarUrl(assignee.avatar) ? (
                 <img 
                   src={getAvatarUrl(assignee.avatar)} 
                   alt="Avatar" 

@@ -1465,7 +1465,7 @@ export default function PokerRoomPage() {
                   {/* Cột 1: Người vote thấp nhất */}
                   <div className="flex items-center gap-3 p-2.5 rounded-lg bg-blue-50/50 border border-blue-200">
                     <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden ring-2 ring-blue-400">
-                      {statistics.lowestVoter?.avatar ? (
+                      {getAvatarUrl(statistics.lowestVoter?.avatar) ? (
                         <img src={getAvatarUrl(statistics.lowestVoter.avatar)} alt="" className="w-full h-full object-cover" />
                       ) : (
                         statistics.lowestVoter?.fullName?.charAt(0).toUpperCase() || 'L'
@@ -1564,7 +1564,7 @@ export default function PokerRoomPage() {
                   {/* Cột 3: Người vote cao nhất */}
                   <div className="flex items-center gap-3 p-2.5 rounded-lg bg-rose-50/50 border border-rose-200">
                     <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden ring-2 ring-rose-400">
-                      {statistics.highestVoter?.avatar ? (
+                      {getAvatarUrl(statistics.highestVoter?.avatar) ? (
                         <img src={getAvatarUrl(statistics.highestVoter.avatar)} alt="" className="w-full h-full object-cover" />
                       ) : (
                         statistics.highestVoter?.fullName?.charAt(0).toUpperCase() || 'H'
@@ -1746,7 +1746,7 @@ export default function PokerRoomPage() {
                     {/* Avatar và tên */}
                     <div className="flex items-center gap-1.5 max-w-full">
                       <div className="w-5 h-5 rounded-full overflow-hidden bg-primary/20 text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
-                        {member.avatar ? (
+                        {getAvatarUrl(member.avatar) ? (
                           <img src={getAvatarUrl(member.avatar)} alt="" className="w-full h-full object-cover" />
                         ) : (
                           member.fullName?.charAt(0).toUpperCase() || 'U'

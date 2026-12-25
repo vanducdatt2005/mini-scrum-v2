@@ -23,6 +23,20 @@ function enrichCommentAttachments(comment) {
     attachments: comment.attachments.map(enrichAttachment)
   };
 }
+
+const COMMENT_ATTACHMENT_SELECT = {
+  id: true,
+  fileName: true,
+  fileUrl: true,
+  fileType: true,
+  fileSize: true,
+  publicId: true,
+  resourceType: true,
+  storageType: true,
+  resourceVersion: true,
+  fileFormat: true,
+  createdAt: true
+};
 const { 
   extractMentionedUserIds, 
   sendMentionNotifications, 
@@ -320,14 +334,7 @@ const getTaskCommentsHandler = async (req, res) => {
       include: {
         user: { select: userSelectFields },
         attachments: {
-          select: {
-            id: true,
-            fileName: true,
-            fileUrl: true,
-            fileType: true,
-            fileSize: true,
-            createdAt: true
-          }
+          select: COMMENT_ATTACHMENT_SELECT
         }
       },
       orderBy: { createdAt: 'asc' }
@@ -407,6 +414,7 @@ const createTaskCommentHandler = async (req, res) => {
       });
     }
 
+    const enrichedComment = enrichCommentAttachments(comment);
     const projectId = check.projectId;
     const io = getIO();
 
@@ -416,7 +424,7 @@ const createTaskCommentHandler = async (req, res) => {
         entityType: "TASK",
         entityId: taskId,
         projectId,
-        comment
+        comment: enrichedComment
       };
 
       // AC4: Phát sự kiện COMMENT_CREATED và comment:new vào room task và project
@@ -475,7 +483,7 @@ const createTaskCommentHandler = async (req, res) => {
       }
     });
 
-    res.status(201).json(enrichCommentAttachments(comment));
+    res.status(201).json(enrichedComment);
   } catch (error) {
     console.error("Lỗi tạo comment Task:", error);
     res.status(500).json({ error: error.message });
@@ -513,14 +521,7 @@ router.get('/userstory/:storyId/comments', optionalAuth, async (req, res) => {
       include: {
         user: { select: userSelectFields },
         attachments: {
-          select: {
-            id: true,
-            fileName: true,
-            fileUrl: true,
-            fileType: true,
-            fileSize: true,
-            createdAt: true
-          }
+          select: COMMENT_ATTACHMENT_SELECT
         }
       },
       orderBy: { createdAt: 'asc' }
@@ -598,6 +599,7 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
       });
     }
 
+    const enrichedComment = enrichCommentAttachments(comment);
     const projectId = check.projectId;
     const io = getIO();
 
@@ -607,7 +609,7 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
         entityType: "USER_STORY",
         entityId: storyId,
         projectId,
-        comment
+        comment: enrichedComment
       };
 
       io.to(`story_${storyId}`).emit("COMMENT_CREATED", payload);
@@ -667,7 +669,7 @@ router.post('/userstory/:storyId/comments', authMiddleware, async (req, res) => 
       await invalidateProject(projectId, ['sprints', 'boardState']);
     }
 
-    res.status(201).json(enrichCommentAttachments(comment));
+    res.status(201).json(enrichedComment);
   } catch (error) {
     console.error("Lỗi tạo comment UserStory:", error);
     res.status(500).json({ error: error.message });
@@ -752,6 +754,8 @@ router.patch('/comments/:id', authMiddleware, async (req, res) => {
       }
     });
 
+    const enrichedUpdatedComment = enrichCommentAttachments(updatedComment);
+
     // Phát sự kiện realtime COMMENT_UPDATED tới Entity room và Project room
     if (io) {
       const payload = {
@@ -760,7 +764,7 @@ router.patch('/comments/:id', authMiddleware, async (req, res) => {
         entityType,
         entityId,
         projectId,
-        comment: updatedComment
+        comment: enrichedUpdatedComment
       };
 
       const roomPrefix = isTask ? `task_${entityId}` : `story_${entityId}`;
@@ -787,7 +791,7 @@ router.patch('/comments/:id', authMiddleware, async (req, res) => {
       }
     });
 
-    res.json(enrichCommentAttachments(updatedComment));
+    res.json(enrichedUpdatedComment);
   } catch (error) {
     console.error("Lỗi cập nhật comment:", error);
     res.status(500).json({ error: error.message });

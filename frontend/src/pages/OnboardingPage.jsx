@@ -276,7 +276,7 @@ export default function OnboardingPage() {
                                 <td className="py-3.5 px-5">
                                   <div className="flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-full overflow-hidden bg-primary/15 text-primary font-bold flex items-center justify-center text-xs shrink-0">
-                                      {m.avatar ? (
+                                      {getAvatarUrl(m.avatar) ? (
                                         <img src={getAvatarUrl(m.avatar)} alt={m.fullName} className="w-full h-full object-cover" />
                                       ) : (
                                         m.fullName.charAt(0).toUpperCase()

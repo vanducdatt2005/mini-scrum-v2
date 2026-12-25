@@ -244,7 +244,7 @@ export default function ActivityFeed({ projectId }) {
               >
                 {/* Avatar / Icon */}
                 <div className="relative shrink-0 mt-0.5">
-                  {avatar ? (
+                  {getAvatarUrl(avatar) ? (
                     <img 
                       src={getAvatarUrl(avatar)} 
                       alt={actorName} 

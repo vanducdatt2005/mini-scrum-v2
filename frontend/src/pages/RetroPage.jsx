@@ -1043,7 +1043,7 @@ export default function RetroPage() {
                                     </span>
                                   ) : (
                                     <>
-                                      {note.author?.avatar ? (
+                                      {getAvatarUrl(note.author?.avatar) ? (
                                         <img
                                           src={getAvatarUrl(note.author.avatar)}
                                           alt={note.author.name || note.author.fullName || 'User'}

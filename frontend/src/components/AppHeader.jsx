@@ -250,7 +250,7 @@ export default function AppHeader({
             className="flex items-center gap-1.5 p-1 pr-2 rounded-lg border border-outline-variant/20 hover:bg-surface-container transition-colors cursor-pointer min-h-[38px]"
           >
             <div className="w-7 h-7 rounded-md overflow-hidden bg-primary flex items-center justify-center text-on-primary font-bold text-xs shrink-0">
-              {currentUser.avatar ? (
+              {getAvatarUrl(currentUser.avatar) ? (
                 <img
                   src={getAvatarUrl(currentUser.avatar)}
                   alt="Avatar"
